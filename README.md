@@ -3,6 +3,10 @@
 Application mobile qui donne un premier avis sur la maladie d'une plante à partir d'une photo,
 et qui prévient les agriculteurs voisins quand un foyer apparaît.
 
+**Installer l'application :** télécharger `AgriVision-Maroc.apk` dans
+[Releases](https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/releases), puis suivre le
+[guide d'utilisation](docs/guide-utilisateur.md).
+
 Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **NoSQL & Big Data**.
 
 > Le résultat est une aide, pas un diagnostic officiel. En cas de doute, consulter un technicien agricole.
@@ -13,7 +17,7 @@ Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **No
 Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : comptes, diagnostics
                                        │     ├──> MongoDB    : fiches, signalements, alertes
                                        │     └──> Redis      : cache, carte, jetons révoqués
-                                       └── modèle ONNX
+                                       └── modèle ONNX (aussi dans le téléphone, pour le mode sans réseau)
                        Worker Django ──> les trois bases : alertes, nettoyage
 ```
 
@@ -72,4 +76,5 @@ docker compose --profile simple --profile tests run --rm tests
 - [Comprendre et refaire le modèle d'IA](ml/README.md)
 - [Guide d'utilisation](docs/guide-utilisateur.md)
 - [Documentation technique](docs/documentation-technique.md) : bases, API, sécurité, réplication
+- [Mise en ligne](docs/mise-en-ligne.md) : serveur en HTTPS, sauvegardes, publication de l'APK
 - [Rapport de tests](docs/rapport-de-tests.md) : tests, pannes, performances

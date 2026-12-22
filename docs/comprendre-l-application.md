@@ -9,11 +9,12 @@
 | `App.js` | Démarrage : réglages, session, puis navigation |
 | `navigation/` | Quels écrans existent et comment on passe de l'un à l'autre |
 | `ecrans/` | Un fichier par écran |
-| `composants/` | Morceaux réutilisés : bouton, champ, message, carte |
+| `composants/` | Morceaux réutilisés : `Verre` (cartes en verre), `Fond` (lumières), bouton, champ, carte |
+| `theme.js` | Toutes les couleurs, tailles et dégradés |
 | `store/` | Redux : les données partagées par plusieurs écrans |
 | `api/` | Appels au serveur, jetons et erreurs |
 | `stockage/` | SQLite (historique) et coffre sécurisé (jetons) |
-| `services/` | Photo, position, identifiants |
+| `services/` | Photo, position, vibration, diagnostic sur le téléphone |
 | `i18n/` | Textes en français et en arabe |
 
 Un fichier `X.web.js` remplace `X.js` dans le navigateur, pour l'aperçu seulement.
@@ -35,7 +36,8 @@ Un fichier `X.web.js` remplace `X.js` dans le navigateur, pour l'aperçu seuleme
 3. Dans `store/historique.js`, la photo est d'abord **enregistrée sur le téléphone**, avec l'état
    `en_attente`.
 4. Elle est ensuite envoyée. La réponse remplace la ligne `en_attente`.
-5. Sans réseau, la ligne reste en attente. `synchroniser()` la renverra au retour sur l'accueil.
+5. Sans réseau, la ligne reste en attente et le téléphone calcule un avis provisoire (partie 8).
+   `synchroniser()` renverra la photo au retour sur l'accueil.
 6. `Resultat.js` lit le diagnostic dans Redux et affiche le bon message.
 
 **Question.** Pourquoi enregistrer avant d'envoyer, et pas après ?
@@ -67,7 +69,30 @@ La carte est une petite page web (Leaflet et OpenStreetMap) dans une `WebView`. 
 de clé Google. L'application lui envoie les foyers avec `injectJavaScript`, et la page répond avec
 `postMessage` quand on touche un foyer.
 
-## 8. S'entraîner
+## 8. Le diagnostic sans réseau
+
+`services/diagnosticLocal.js` ouvre le même modèle que le serveur. Le calcul est séparé dans
+`calculModele.js`, sans rien du téléphone, pour pouvoir le tester :
+
+- `versEntree` range les pixels par couleur (tous les rouges, puis les verts, puis les bleus) et les
+  normalise, comme pendant l'entraînement ;
+- `interpreter` change les scores en probabilités (*softmax*), garde la plus grande, puis la compare
+  au seuil.
+
+**Question.** Que se passe-t-il si le téléphone normalise les pixels autrement que l'entraînement ?
+
+## 9. Le design et les animations
+
+- `Verre` superpose un fond translucide, un reflet en haut et une bordure fine. `VerreFlou` ajoute un
+  vrai flou : on le garde pour la barre et les panneaux posés sur la carte, car le flou coûte cher.
+- `Tactile` réduit légèrement un bouton quand on le touche et fait vibrer le téléphone.
+- Une valeur partagée (`useSharedValue`) appartient à l'animation, pas à React. La changer avec
+  `.set()` ne redessine pas l'écran : c'est ce qui garde l'animation fluide.
+- Si le téléphone demande de réduire les animations, Reanimated les coupe.
+
+**Question.** Pourquoi ne pas animer la barre d'onglets avec `useState` ?
+
+## 10. S'entraîner
 
 - Changer une couleur dans `theme.js`.
 - Ajouter un texte dans `i18n/fr.js` sans l'ajouter en arabe, puis lancer `npm test`.

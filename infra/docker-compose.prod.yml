@@ -1,0 +1,27 @@
+# Mise en ligne : s'ajoute à docker-compose.yml. Voir docs/mise-en-ligne.md.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile simple up -d --build
+x-hotes: &hotes
+  environment:
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS},${DOMAINE:?Ajoutez DOMAINE=votre-domaine dans infra/.env}
+    DJANGO_DEBUG: "0"
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    profiles: [simple, replication]
+    environment: { DOMAINE: "${DOMAINE}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+
+  # L'API n'écoute plus que sur le serveur lui-même : Internet passe par Caddy.
+  api:
+    <<: *hotes
+    ports: !override ["127.0.0.1:8000:8000"]
+  api-rs:
+    <<: *hotes
+    ports: !override ["127.0.0.1:8000:8000"]
+    networks: { default: { aliases: [api] } }
+
+volumes:
+  caddy:

@@ -16,3 +16,5 @@ ml/data/
 ml/runs/
 *.pth
 .DS_Store
+# Sauvegardes : données personnelles
+sauvegardes/
