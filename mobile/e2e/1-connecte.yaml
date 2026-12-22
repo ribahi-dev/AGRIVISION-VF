@@ -3,7 +3,7 @@ appId: ma.agrivision.app
 ---
 - launchApp: { clearState: true, permissions: { all: allow } }
 - extendedWaitUntil: { visible: "Scannez", timeout: 60000 }
-- takeScreenshot: captures/01-presentation
+- takeScreenshot: 01-presentation
 - tapOn: "Continuer"
 - tapOn: "Continuer"
 - tapOn: "Commencer"
@@ -11,58 +11,58 @@ appId: ma.agrivision.app
 - scrollUntilVisible: { element: "Serveur" }
 - tapOn: "Serveur"
 - scrollUntilVisible: { element: "Enregistrer" }
-- tapOn: { text: "Serveur", index: 2 }
+- tapOn: { id: "serveur" }
 - eraseText: 60
 - inputText: "10.0.2.2:8000"
 - hideKeyboard
 - scrollUntilVisible: { element: "Enregistrer" }
 - tapOn: "Enregistrer"
 - extendedWaitUntil: { visible: "Serveur connecté.", timeout: 20000 }
-- takeScreenshot: captures/02-serveur
+- takeScreenshot: 02-serveur
 - scrollUntilVisible: { element: "Créer un compte", direction: UP }
 - tapOn: "Créer un compte"
 - extendedWaitUntil: { visible: "Créer mon compte", timeout: 10000 }
-- tapOn: { text: "Nom", index: 1 }
+- tapOn: { id: "nom" }
 - inputText: "Amina"
-- tapOn: { text: "Email", index: 1 }
+- tapOn: { id: "email" }
 - inputText: ${EMAIL}
 - hideKeyboard
-- tapOn: { text: "Mot de passe", index: 1 }
+- tapOn: { id: "mot_de_passe" }
 - inputText: "Feuille-Verte-2027"
 - hideKeyboard
-- takeScreenshot: captures/03-inscription
+- takeScreenshot: 03-inscription
 - scrollUntilVisible: { element: "Créer mon compte" }
 - tapOn: "Créer mon compte"
 - extendedWaitUntil: { visible: "Bonjour Amina", timeout: 30000 }
-- takeScreenshot: captures/04-accueil
+- takeScreenshot: 04-accueil
 - tapOn: "Scanner"
 - extendedWaitUntil: { visible: "Choisir dans la galerie", timeout: 15000 }
-- takeScreenshot: captures/05-scan
+- takeScreenshot: 05-scan
 - runFlow: choisir-photo.yaml
 - extendedWaitUntil: { visible: "Plante malade", timeout: 60000 }
 - waitForAnimationToEnd
-- takeScreenshot: captures/06-resultat
+- takeScreenshot: 06-resultat
 - assertNotVisible: "Avis provisoire.*"
 - scrollUntilVisible: { element: "Voir la fiche et les conseils" }
 - tapOn: "Voir la fiche et les conseils"
 - extendedWaitUntil: { visible: "Symptômes", timeout: 15000 }
-- takeScreenshot: captures/07-fiche
+- takeScreenshot: 07-fiche
 - tapOn: "Retour"
 - scrollUntilVisible: { element: "Signaler ce foyer" }
 - tapOn: "Signaler ce foyer"
 - extendedWaitUntil: { visible: "Position du foyer", timeout: 15000 }
 - waitForAnimationToEnd
-- takeScreenshot: captures/08-signalement
+- takeScreenshot: 08-signalement
 - scrollUntilVisible: { element: "Envoyer le signalement" }
 - tapOn: "Envoyer le signalement"
 - extendedWaitUntil: { visible: "Signalement envoyé.*", timeout: 20000 }
 - tapOn: "Carte"
 - extendedWaitUntil: { visible: ".*foyer\\(s\\) dans un rayon.*", timeout: 20000 }
 - waitForAnimationToEnd
-- takeScreenshot: captures/09-carte
+- takeScreenshot: 09-carte
 - tapOn: "Historique"
 - extendedWaitUntil: { visible: "Mildiou de la tomate.*", timeout: 15000 }
-- takeScreenshot: captures/10-historique
+- takeScreenshot: 10-historique
 - tapOn: "Profil"
 - extendedWaitUntil: { visible: "Se déconnecter", timeout: 15000 }
-- takeScreenshot: captures/11-profil
+- takeScreenshot: 11-profil

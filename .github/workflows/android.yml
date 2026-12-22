@@ -55,7 +55,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
-          disable-animations: false
+          disable-animations: true # sinon Maestro attend la fin de chaque animation
           script: bash mobile/e2e/essai.sh app-release.apk feuille.jpg
       - if: always()
         uses: actions/upload-artifact@v4
@@ -64,11 +64,11 @@ jobs:
         if: always()
         working-directory: mobile/e2e
         run: |
-          pip install -q pillow && find . "$HOME/.maestro/tests" -name '*.png'
+          pip install -q pillow
           python3 - <<'P'
           import base64,glob,io,os
           from PIL import Image
-          l=sorted(glob.glob('captures/*.png'))+sorted(glob.glob(os.path.expanduser('~/.maestro/tests/*/*.png')))
+          l=sorted(glob.glob('captures/*.png'))
           for i in range(0,len(l),5):
               ims=[Image.open(f).convert('RGB') for f in l[i:i+5]]; ims=[x.resize((400,x.height*400//x.width)) for x in ims]
               p=Image.new('RGB',(410*len(ims),max(x.height for x in ims)))

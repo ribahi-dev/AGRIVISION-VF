@@ -34,6 +34,7 @@ function Formulaire({ inscription, navigation }) {
   const [charge, setCharge] = useState(false);
 
   const champ = (nom) => ({
+    testID: nom,
     value: valeurs[nom],
     onChangeText: (texte) => setValeurs({ ...valeurs, [nom]: texte }),
     // Un message du serveur est affiché tel quel ; un message local est traduit.

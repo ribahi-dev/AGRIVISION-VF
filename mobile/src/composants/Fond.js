@@ -31,9 +31,10 @@ export function Halo({ couleur, taille, opacite = 0.5, style }) {
 export default function Fond({ teinte = couleurs.violet }) {
   const derive = useSharedValue(0);
   useEffect(() => {
-    // withRepeat(-1, true) : aller-retour sans fin. L'animation tourne hors de JavaScript.
+    // Un aller-retour à l'ouverture de l'écran, puis repos : une animation sans fin viderait
+    // la batterie et ferait chauffer le téléphone.
     derive.set(withRepeat(
-      withTiming(1, { duration: 14000, easing: Easing.inOut(Easing.sin) }), -1, true));
+      withTiming(1, { duration: 9000, easing: Easing.inOut(Easing.sin) }), 2, true));
   }, [derive]);
   const haut = useAnimatedStyle(() => ({
     transform: [{ translateX: derive.value * 50 }, { translateY: derive.value * 34 }],

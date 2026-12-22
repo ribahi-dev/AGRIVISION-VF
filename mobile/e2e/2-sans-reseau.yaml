@@ -9,8 +9,8 @@ appId: ma.agrivision.app
 - extendedWaitUntil: { visible: "Avis provisoire.*", timeout: 90000 }
 - assertVisible: "Mildiou de la tomate"
 - waitForAnimationToEnd
-- takeScreenshot: captures/12-sans-reseau
+- takeScreenshot: 12-sans-reseau
 - scrollUntilVisible: { element: "Voir la fiche et les conseils" }
 - tapOn: "Voir la fiche et les conseils"
 - extendedWaitUntil: { visible: "Symptômes", timeout: 15000 }
-- takeScreenshot: captures/13-fiche-sans-reseau
+- takeScreenshot: 13-fiche-sans-reseau

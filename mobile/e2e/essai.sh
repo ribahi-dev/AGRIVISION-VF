@@ -5,7 +5,12 @@ set -euo pipefail
 apk=$(realpath "$1") photo=$(realpath "$2")
 cd "$(dirname "$0")"
 mkdir -p captures
-fin() { adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > captures/journal.txt || true; }
+debut=$(mktemp)
+fin() {
+  adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > captures/journal.txt || true
+  # Maestro range ses images dans son propre dossier.
+  find "$HOME/.maestro/tests" -name '*.png' -newer "$debut" -exec cp {} captures/ \; || true
+}
 trap fin EXIT
 
 adb install -r "$apk"
