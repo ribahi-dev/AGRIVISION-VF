@@ -68,3 +68,4 @@ docker compose --profile simple --profile tests run --rm tests
 ## Documentation
 
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)
+- [Comprendre le code de l'application](docs/comprendre-l-application.md)

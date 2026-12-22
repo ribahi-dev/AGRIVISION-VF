@@ -24,3 +24,21 @@ jobs:
       - if: failure()
         working-directory: infra
         run: docker compose --profile simple logs --tail 100
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: L'application Android se construit
+        run: npx expo export --platform android --output-dir /tmp/android
