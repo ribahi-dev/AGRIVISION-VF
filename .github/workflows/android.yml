@@ -40,7 +40,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ matrix.processeurs }}
       - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk agrivision-${{ matrix.nom }}.apk && ls -lh *.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk-${{ matrix.nom }}, path: "*.apk", compression-level: 0 }
+        with: { name: "apk-${{ matrix.nom }}", path: "*.apk", compression-level: 0 }
 
   essai:
     needs: apk

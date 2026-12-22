@@ -57,8 +57,9 @@ class TestDiagnostics(TestApi):
         }
         resultat = ia.predire(Image.new("RGB", (640, 480), "green"), classes)
         self.assertNotEqual(resultat.version, ia.VERSION_SIMULATION)
-        self.assertEqual(set(resultat.scores), classes)
+        self.assertEqual(set(resultat.scores), classes | {ia.AUTRE})
         self.assertAlmostEqual(sum(resultat.scores.values()), 1, places=2)
+        self.assertIsNone(resultat.code_classe)  # un fond vert uni n'est pas une plante
         reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
         self.assertFalse(reponse["simulation"])
 

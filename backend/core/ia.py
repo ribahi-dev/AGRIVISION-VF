@@ -13,6 +13,7 @@ from django.conf import settings
 from PIL import Image
 
 VERSION_SIMULATION = "simulation"
+AUTRE = "Autre"  # classe des photos que le modèle ne sait pas analyser
 
 
 @dataclass
@@ -72,8 +73,9 @@ def predire(image, classes_connues):
     probabilites = exponentielles / exponentielles.sum()
     meilleur = int(probabilites.argmax())
     confiance = float(probabilites[meilleur])
+    code = infos["classes"][meilleur]
     return Prediction(
-        infos["classes"][meilleur] if confiance >= infos["seuil"] else None,
+        code if confiance >= infos["seuil"] and code != AUTRE else None,
         confiance,
         {c: round(float(p), 4) for c, p in zip(infos["classes"], probabilites, strict=True)},
         infos["version"],

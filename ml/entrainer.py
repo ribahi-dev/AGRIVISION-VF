@@ -24,12 +24,16 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms as T
 
 CULTURES = ("Tomato", "Potato", "Pepper")
+# Photos d'autres plantes : le modèle apprend à répondre « je ne connais pas ».
+AUTRE = "Autre"
+ESPECES_DE_TEST = ("Apple", "Grape", "Strawberry")  # jamais montrées pendant l'apprentissage
+AUTRES_PAR_CLASSE = 150
 TAILLE = 224
 MOYENNE, ECART_TYPE = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 # Poids appris sur ImageNet, publiés par les auteurs de timm.
 POIDS = ("https://github.com/huggingface/pytorch-image-models/releases/download/"
          "v0.1-weights/mobilenetv3_large_100_ra-f55367f5.pth")
-SEUIL_MINIMUM = 0.6
+SEUIL_MINIMUM = 0.8
 PRECISION_VOULUE = 0.99
 
 
@@ -68,7 +72,26 @@ def separer(dossier, graine=2027):
             nom = "train" if part < 0.70 else "val" if part < 0.85 else "test"
             parties[nom] += [(f, numero) for f in groupes[cle]]
             compte += len(groupes[cle])
-    return classes, parties
+    ajouter_autres(dossier, parties, len(classes), graine)
+    return [*classes, AUTRE], parties
+
+
+def ajouter_autres(dossier, parties, numero, graine):
+    """Ajoute d'autres plantes. Le test se fait sur des espèces absentes de l'apprentissage :
+    c'est la seule façon de savoir si le modèle refuse vraiment ce qu'il ne connaît pas."""
+    parties["autres"] = []
+    for sous_dossier in sorted(dossier.iterdir()):
+        if sous_dossier.name.startswith(CULTURES):
+            continue
+        fichiers = sorted(sous_dossier.iterdir())
+        random.Random(graine).shuffle(fichiers)
+        images = [(f, numero) for f in fichiers[:AUTRES_PAR_CLASSE]]
+        if sous_dossier.name.startswith(ESPECES_DE_TEST):
+            parties["autres"] += images
+        else:
+            coupure = int(0.85 * len(images))
+            parties["train"] += images[:coupure]
+            parties["val"] += images[coupure:]
 
 
 class Feuilles(Dataset):
@@ -141,7 +164,7 @@ def probabilites(modele, images, appareil, workers):
 
 # ── Évaluation ───────────────────────────────────────────────────────────────
 def choisir_seuil(p, y):
-    """Plus petit seuil dont les réponses acceptées sont justes à 99 % sur la validation."""
+    """Plus petit seuil (0,80 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
     confiance, juste = p.max(1), p.argmax(1) == y
     for seuil in np.arange(SEUIL_MINIMUM, 0.96, 0.01):
         if juste[confiance >= seuil].mean() >= PRECISION_VOULUE:
@@ -149,7 +172,7 @@ def choisir_seuil(p, y):
     return round(float(seuil), 2)
 
 
-def rapport(classes, effectifs, epoques, p, y, seuil, duree_ms):
+def rapport(classes, effectifs, epoques, p, y, p_autres, seuil, duree_ms):
     n, prediction = len(classes), p.argmax(1)
     matrice = np.zeros((n, n), dtype=int)
     np.add.at(matrice, (y, prediction), 1)
@@ -158,6 +181,7 @@ def rapport(classes, effectifs, epoques, p, y, seuil, duree_ms):
     malades = ~saines[y]
     manquees = malades & saines[prediction]
     precision = float((prediction == y).mean())
+    refusees = (p_autres.argmax(1) == n - 1) | (p_autres.max(1) < seuil)
     lignes = [
         "# Évaluation du modèle", "",
         f"Entraîné le {date.today():%d/%m/%Y} sur PlantVillage : "
@@ -170,13 +194,15 @@ def rapport(classes, effectifs, epoques, p, y, seuil, duree_ms):
         f"| Précision des réponses acceptées | {100 * (prediction == y)[accepte].mean():.2f} % |",
         f"| Plantes malades classées saines | {int(manquees.sum())} sur {int(malades.sum())} |",
         f"| ... dont au-dessus du seuil | {int((manquees & accepte).sum())} |",
+        (f"| Autres plantes refusées (espèces jamais vues : {', '.join(ESPECES_DE_TEST)}) "
+         f"| {100 * refusees.mean():.1f} % |"),
         f"| Temps d'inférence ONNX sur processeur (médiane) | {duree_ms:.0f} ms |", "",
         "Les images de PlantVillage sont prises en laboratoire, sur fond uni. **La précision sur de",
         "vraies photos de champ sera plus faible** : elle reste à mesurer avec les photos du groupe.",
         "", "## Résultats par classe", "",
         "| Classe | Précision | Rappel | F1 | Images |", "| --- | --- | --- | --- | --- |",
     ]
-    for i, classe in enumerate(classes):
+    for i, classe in enumerate(classes[:-1]):
         vrais = matrice[i, i]
         exactitude = vrais / max(1, matrice[:, i].sum())
         rappel = vrais / max(1, matrice[i].sum())
@@ -187,7 +213,7 @@ def rapport(classes, effectifs, epoques, p, y, seuil, duree_ms):
                "| Classe réelle | " + " | ".join(str(i + 1) for i in range(n)) + " |",
                "| --- |" + " --- |" * n]
     lignes += [f"| {i + 1}. {c} | " + " | ".join(map(str, matrice[i])) + " |"
-               for i, c in enumerate(classes)]
+               for i, c in enumerate(classes[:-1])]
     return precision, "\n".join(lignes) + "\n"
 
 
@@ -233,11 +259,12 @@ def main():
     entrainer(modele, parties["train"], len(classes), o.epoques, appareil, o.workers)
     seuil = choisir_seuil(*probabilites(modele, parties["val"], appareil, o.workers))
     p, y = probabilites(modele, parties["test"], appareil, o.workers)
+    p_autres, _ = probabilites(modele, parties["autres"], appareil, o.workers)
 
     o.sortie.mkdir(parents=True, exist_ok=True)
     exporter(modele, o.sortie / "modele.onnx")
     duree = verifier_onnx(modele, o.sortie / "modele.onnx", parties["test"])
-    precision, texte = rapport(classes, effectifs, o.epoques, p, y, seuil, duree)
+    precision, texte = rapport(classes, effectifs, o.epoques, p, y, p_autres, seuil, duree)
     (o.sortie / "rapport.md").write_text(texte, encoding="utf-8")
     infos = {
         "version": f"mobilenetv3-{date.today():%Y%m%d}", "classes": classes, "taille": TAILLE,
