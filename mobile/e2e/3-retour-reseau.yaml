@@ -1,0 +1,15 @@
+# Le réseau revient : la photo part et le serveur donne le résultat définitif.
+appId: ma.agrivision.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Bonjour Amina", timeout: 60000 }
+- tapOn: "Historique"
+- extendedWaitUntil: { visible: "Mildiou de la tomate.*", timeout: 15000 }
+- extendedWaitUntil: { notVisible: "En attente d’envoi", timeout: 40000 }
+- takeScreenshot: captures/14-synchronise
+- tapOn: "Profil"
+- scrollUntilVisible: { element: "العربية" }
+- tapOn: "العربية"
+- extendedWaitUntil: { visible: "تسجيل الخروج", timeout: 60000 }
+- waitForAnimationToEnd
+- takeScreenshot: captures/15-arabe

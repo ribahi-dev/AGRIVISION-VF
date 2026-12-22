@@ -1,0 +1,7 @@
+appId: ma.agrivision.app
+---
+- tapOn: "Choisir dans la galerie"
+- extendedWaitUntil: { visible: "Photo taken on.*", timeout: 30000 }
+- tapOn: { text: "Photo taken on.*", index: 0 }
+- extendedWaitUntil: { visible: "Analyser", timeout: 20000 }
+- tapOn: "Analyser"
