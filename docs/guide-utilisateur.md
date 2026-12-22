@@ -20,18 +20,24 @@ passe doit avoir 8 caractères ou plus.
 **Analyser une plante.**
 
 1. Ouvrez *Scanner* et autorisez la caméra, ou choisissez une photo dans la galerie.
-2. Cadrez une seule feuille, de près, nette et en plein jour. Les plantes reconnues sont la tomate,
-   la pomme de terre, le poivron et l'olivier.
+2. Cadrez une seule feuille, de près, nette et en plein jour. L'application reconnaît seule la
+   tomate, la pomme de terre, le poivron et l'olivier. Pour les autres, voir *Diagnostic complet*.
 3. Touchez *Analyser*.
 
 | Résultat | Que faire |
 | --- | --- |
 | Plante malade | Lire la fiche et les conseils, puis signaler le foyer si vous le souhaitez |
 | Aucune maladie détectée | Continuer à surveiller les plants |
-| Résultat incertain | Reprendre la photo, plus près et mieux éclairée |
+| Résultat incertain | Lancer le diagnostic complet, ou reprendre la photo, plus près et mieux éclairée |
 | Avis provisoire | Il n'y a pas de réseau : le téléphone a répondu seul. Le serveur vérifiera la photo quand vous rouvrirez l'accueil avec du réseau |
 | En attente d'envoi | Pas de réseau, et le téléphone n'a pas pu répondre seul : la photo partira plus tard |
 | Résultat simulé | Le modèle d'IA n'est pas installé sur le serveur : ne pas en tenir compte |
+
+**Diagnostic complet.** Pour n'importe quelle plante, avec Internet : touchez *Accepter et lancer*.
+Une IA en ligne donne le nom de la plante, le problème, les causes, quoi faire et comment l'éviter. La
+réponse peut prendre jusqu'à une minute. La photo est envoyée à Google, sans votre nom ni votre position.
+Regardez toujours la *certitude* et les *autres possibilités* : cette IA peut se tromper.
+Si le bouton n'apparaît pas, le diagnostic complet n'est pas activé sur votre serveur.
 
 **Signaler un foyer.** Depuis un résultat *Plante malade*, touchez *Signaler ce foyer* et corrigez la
 position sur la carte si besoin. Les voisins voient la position et le commentaire, jamais votre nom.

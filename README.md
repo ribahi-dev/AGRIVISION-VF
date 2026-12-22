@@ -20,6 +20,7 @@ Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : com
                                        │     ├──> MongoDB    : fiches, signalements, alertes
                                        │     └──> Redis      : cache, carte, jetons révoqués
                                        └── modèle ONNX (aussi dans le téléphone, pour le mode sans réseau)
+                                       └── Gemini (facultatif) : diagnostic complet de toute plante
                        Worker Django ──> les trois bases : alertes, nettoyage
 ```
 
@@ -48,6 +49,10 @@ docker compose --profile simple up -d --build
 Test : <http://localhost:8000/api/health> répond `{"etat":"ok"}`.
 
 L'adresse IP s'obtient avec `ipconfig` sous Windows, ou `ip addr` sous Linux.
+
+**Reconnaître toutes les plantes (facultatif).** Créez une clé gratuite sur
+[Google AI Studio](https://aistudio.google.com/apikey), collez-la dans `infra/.env` après `GEMINI_CLE=`,
+puis relancez la dernière commande. La clé est secrète : ne la mettez ni dans Git, ni dans l'application.
 
 ### 2. Créer un administrateur ou un technicien
 

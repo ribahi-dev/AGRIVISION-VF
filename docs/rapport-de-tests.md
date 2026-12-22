@@ -9,8 +9,8 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
-| Serveur (`backend/core/tests/`) | 46 | Réussis | 86 % (objectif : 60 %) |
-| Application (`mobile/src/tests/`) | 38 | Réussis | 81 % des lignes |
+| Serveur (`backend/core/tests/`) | 54 | Réussis | 86 % (objectif : 60 %) |
+| Application (`mobile/src/tests/`) | 41 | Réussis | 81 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 
@@ -18,6 +18,7 @@ Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 | --- | --- |
 | `test_compte.py` | Inscription, connexion, blocage, révocation, consentement, suppression |
 | `test_diagnostics.py` | Trois résultats, modèle installé ou absent, renvoi sans doublon, GPS effacé, fichiers refusés, cache |
+| `test_expert.py` | Diagnostic complet : accord, vie privée, modèle de secours, quota, effacement (Gemini est imité) |
 | `test_foyers.py` | Alerte au voisin seulement, rattrapage, rejet, outbox, reconstruction de Redis |
 | `test_securite.py` | Droits de chaque compte dans PostgreSQL, MongoDB et Redis |
 | `client.test.js` | Renouvellement du jeton, erreurs réseau |
@@ -81,6 +82,21 @@ mais il répondait à 44 % des feuilles d'autres plantes. Nous avons préféré 
 
 **Attention :** ces photos sont prises en laboratoire, comme celles de l'apprentissage. Au champ, la
 précision sera plus faible, et nous ne l'avons pas encore mesurée.
+
+### Diagnostic complet par Gemini
+
+Petit essai du 22/12/2026 avec la vraie IA : 11 photos de feuilles et 1 photo sans plante, avec le modèle
+de secours `gemini-3.5-flash-lite`, car les plus précis étaient saturés.
+
+| Mesure | Résultat |
+| --- | --- |
+| Plante bien nommée | 8 sur 11 |
+| Problème juste, ou plante saine reconnue | 8 sur 11 |
+| Photo sans plante refusée | 1 sur 1 |
+
+Les erreurs : un pêcher sain jugé malade, une maladie de la vigne confondue avec une autre, et des acariens
+de l'olivier non vus, avec une certitude « élevée ». C'est trop peu de photos pour donner une précision
+générale, mais cela montre pourquoi l'application affiche la certitude et les autres possibilités.
 
 Détail par maladie : [ml/modele/rapport.md](../ml/modele/rapport.md).
 

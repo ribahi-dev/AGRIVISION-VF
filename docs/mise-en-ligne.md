@@ -19,6 +19,7 @@ git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
 cd PROJET-DEV-MOBILE-V1
 python3 infra/generer_env.py
 echo "DOMAINE=api.votre-domaine.ma" >> infra/.env
+# Facultatif : coller la clé Gemini après GEMINI_CLE= dans infra/.env
 cd infra
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile simple up -d --build
 ```
