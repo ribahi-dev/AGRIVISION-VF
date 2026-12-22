@@ -35,7 +35,9 @@ export default function Resultat({ route, navigation }) {
   // Sans réseau, on montre l'avis provisoire calculé par le téléphone.
   const vu = d.avis && d.resultat === 'en_attente' ? { ...d, ...d.avis } : d;
   const modele = styleResultat[vu.resultat] ?? styleResultat.incertain;
-  const aReprendre = d.resultat === 'incertain' || d.resultat === 'refuse';
+  // Plante inconnue de notre modèle : l'IA en ligne prend le relais, sa réponse remplace la carte.
+  const relais = d.resultat === 'incertain' && d.complet_disponible;
+  const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
   return (
     <Ecran teinte={modele.couleur}>
       <Entree>
@@ -44,27 +46,31 @@ export default function Resultat({ route, navigation }) {
             : <Ionicons name="leaf" size={90} color={couleurs.bordure} />}
           <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(7,7,15,0.9)']}
             locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
-          <View style={styles.pastille}><Pastille texte={t(cleResultat(vu.resultat))} modele={modele} /></View>
+          {!(relais && d.complet) && (
+            <View style={styles.pastille}><Pastille texte={t(cleResultat(vu.resultat))} modele={modele} /></View>
+          )}
         </View>
       </Entree>
       {d.simulation && <Message ton="doute">{t('simulation')}</Message>}
       {vu !== d && <Message ton="doute">{t('avisProvisoire')}</Message>}
-      <Entree rang={1}>
-        <Verre teinte={modele.couleur} style={styles.verdict}>
-          <View style={styles.verdictTexte}>
-            <Texte type="titre" style={styles.nom}>
-              {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
-            </Texte>
-            {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
-            {AIDES[vu.resultat] && !(d.complet_disponible && vu.resultat === 'incertain') && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
-          </View>
-          {vu.confiance != null && (
-            <View accessible accessibilityLabel={t('confiance', { valeur: Math.round(vu.confiance * 100) })}>
-              <Anneau valeur={vu.confiance} legende={t('confianceCourt')} couleur={modele.couleur} />
+      {!relais && (
+        <Entree rang={1}>
+          <Verre teinte={modele.couleur} style={styles.verdict}>
+            <View style={styles.verdictTexte}>
+              <Texte type="titre" style={styles.nom}>
+                {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
+              </Texte>
+              {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
+              {AIDES[vu.resultat] && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
             </View>
-          )}
-        </Verre>
-      </Entree>
+            {vu.confiance != null && vu.resultat !== 'incertain' && (
+              <View accessible accessibilityLabel={t('confiance', { valeur: Math.round(vu.confiance * 100) })}>
+                <Anneau valeur={vu.confiance} legende={t('confianceCourt')} couleur={modele.couleur} />
+              </View>
+            )}
+          </Verre>
+        </Entree>
+      )}
 
       {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
         <DiagnosticComplet key={d.id} diagnostic={d} />

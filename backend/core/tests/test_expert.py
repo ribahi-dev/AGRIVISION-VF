@@ -99,3 +99,12 @@ class TestDiagnosticComplet(TestApi):
         with Composant():
             effacer_compte(charge)
         self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
+
+    def test_temps_garde_pour_le_dernier_modele(self):
+        horloge = iter([0, 0])  # départ et premier modèle ; ensuite, 30 s sont passées
+        reponses = [TimeoutError, json.dumps(REPONSE)]
+        with (patch("core.expert.time.monotonic", side_effect=lambda: next(horloge, 30)),
+              patch("core.expert._appeler", side_effect=reponses) as appel):
+            _, modele = expert.diagnostiquer(b"jpeg", "fr")
+        self.assertEqual(modele, "gemini-3.5-flash-lite")
+        self.assertGreaterEqual(appel.call_args.args[3], 20)

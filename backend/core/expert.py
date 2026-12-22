@@ -121,10 +121,11 @@ def diagnostiquer(image_jpeg, langue):
     for essai, modele in enumerate([*settings.GEMINI_MODELES, *settings.GEMINI_MODELES]):
         if essai == len(settings.GEMINI_MODELES):
             time.sleep(settings.EXPERT_PAUSE)
-        reste = limite - time.monotonic()
-        if reste < 5:
-            break
-        delai = min(reste, settings.EXPERT_DELAI_MODELE)
+        delai = limite - time.monotonic()
+        if modele != settings.GEMINI_MODELES[-1]:
+            delai -= settings.EXPERT_RESERVE
+        if delai < 5:
+            continue  # plus assez de temps pour ce modèle
         try:
             return _verifier(json.loads(_appeler(image_jpeg, nom_langue, modele, delai))), modele
         except urllib.error.HTTPError as e:

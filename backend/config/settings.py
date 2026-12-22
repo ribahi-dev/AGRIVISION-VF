@@ -102,7 +102,7 @@ GEMINI_CLE = env("GEMINI_CLE", "")
 GEMINI_MODELES = (
     env("GEMINI_MODELES") or "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
 EXPERT_DELAI = 50  # secondes au total : moins que les 60 s de gunicorn
-EXPERT_DELAI_MODELE = 35  # au plus pour un modèle, afin de laisser du temps au suivant
+EXPERT_RESERVE = 20  # secondes gardées pour le dernier modèle, le plus disponible
 EXPERT_PAUSE = 2  # secondes avant un second tour
 EXPERT_MAX_PAR_JOUR = 20  # par utilisateur, pour protéger le quota gratuit
 

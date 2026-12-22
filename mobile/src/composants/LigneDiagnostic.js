@@ -29,7 +29,7 @@ export default function LigneDiagnostic({ diagnostic: d, onPress }) {
         <Texte poids={600} numberOfLines={2}>
           {nom ?? statut}
         </Texte>
-        {nom && <Pastille texte={statut} modele={modele} />}
+        {nom && !(d.complet && d.resultat === 'incertain') && <Pastille texte={statut} modele={modele} />}
         <Texte type="petit" style={styles.date}>{formaterDate(d.date, langue)}</Texte>
       </View>
       <Ionicons name={langue === 'ar' ? 'chevron-back' : 'chevron-forward'} size={18}
