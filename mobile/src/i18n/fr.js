@@ -61,6 +61,7 @@ export default {
   culture_Olivier: 'Olivier',
   // Diagnostic complet
   complet: 'Diagnostic complet', completAide: 'Une IA en ligne reconnaît toutes les plantes et explique le problème, les causes et quoi faire.',
+  completVerifier: 'Votre plante n’est pas celle indiquée, ou vous voulez plus de détails ? Une IA en ligne examine la photo.',
   completAccord: 'La photo est envoyée à Google (Gemini), qui peut l’utiliser pour améliorer ses services. Votre nom et votre position ne sont pas envoyés.',
   completDemander: 'Accepter et lancer', completLancer: 'Lancer le diagnostic complet',
   completEnCours: 'Une IA examine votre plante…', completNote: 'Avis donné par une IA en ligne. Elle peut se tromper.',

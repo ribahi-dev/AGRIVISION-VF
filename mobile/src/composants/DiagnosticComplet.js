@@ -122,7 +122,7 @@ export default function DiagnosticComplet({ diagnostic }) {
         </View>
         <Texte type="sousTitre" style={styles.souple}>{t('complet')}</Texte>
       </View>
-      <Texte>{t('completAide')}</Texte>
+      <Texte>{t(resultat === 'incertain' ? 'completAide' : 'completVerifier')}</Texte>
       {!accord && <Texte type="petit">{t('completAccord')}</Texte>}
       <Erreur erreur={erreur} />
       <Bouton icone="sparkles" titre={t(accord ? 'completLancer' : 'completDemander')} onPress={accepter} />
