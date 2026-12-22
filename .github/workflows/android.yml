@@ -52,7 +52,7 @@ jobs:
         with: { name: apk-emulateur }
       - name: Démarrer le serveur
         run: |
-          python3 infra/generer_env.py
+          python3 infra/generer_env.py 10.0.2.2 # adresse du PC vue par l’émulateur
           cd infra && docker compose --profile simple up -d --build --wait-timeout 180
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8000/api/health
       - name: Préparer Maestro et une photo de mildiou (PlantVillage)
