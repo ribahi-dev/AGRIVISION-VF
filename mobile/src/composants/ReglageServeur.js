@@ -50,7 +50,7 @@ export default function ReglageServeur() {
         <Entree>
           <Verre style={styles.bloc}>
             <Champ libelle={t('serveur')} aide={t('serveurAide')} erreur={probleme && t(probleme)}
-              testID="serveur" value={saisie} onChangeText={(x) => { setSaisie(x); setEtat('attente'); }}
+              testID="serveur" selectTextOnFocus value={saisie} onChangeText={(x) => { setSaisie(x); setEtat('attente'); }}
               autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             {etat === 'ok' && <Message ton="succes">{t('serveurOk')}</Message>}
             <Bouton variante="ligne" titre={t('enregistrer')} charge={etat === 'essai'}

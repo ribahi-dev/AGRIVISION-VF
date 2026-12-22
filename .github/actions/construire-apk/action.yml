@@ -1,6 +1,9 @@
 name: Construire l'APK
 description: Crée le projet Android avec Expo, puis construit app-release.apk à la racine.
 inputs:
+  nom:
+    description: Nom de cette version, pour la retrouver dans le cache
+    required: true
   processeurs:
     description: Types de processeur, séparés par des virgules
     required: true
@@ -15,7 +18,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: app-release.apk
-        key: apk-${{ inputs.processeurs }}-${{ inputs.adresse }}-${{ hashFiles('mobile/src/**', '!mobile/src/tests/**', 'mobile/modules/**', 'mobile/assets/**', 'mobile/*.js*', 'ml/modele/**', '.github/actions/**') }}
+        key: apk-${{ inputs.nom }}-${{ inputs.adresse }}-${{ hashFiles('mobile/src/**', '!mobile/src/tests/**', 'mobile/modules/**', 'mobile/assets/**', 'mobile/*.js*', 'ml/modele/**', '.github/actions/**') }}
     - uses: actions/setup-node@v4
       if: steps.garde.outputs.cache-hit != 'true'
       with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
