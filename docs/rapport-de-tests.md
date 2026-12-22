@@ -10,7 +10,7 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
 | Serveur (`backend/core/tests/`) | 46 | Réussis | 86 % (objectif : 60 %) |
-| Application (`mobile/src/tests/`) | 37 | Réussis | 81 % des lignes |
+| Application (`mobile/src/tests/`) | 36 | Réussis | 81 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 
@@ -22,7 +22,7 @@ Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 | `test_securite.py` | Droits de chaque compte dans PostgreSQL, MongoDB et Redis |
 | `client.test.js` | Renouvellement du jeton, erreurs réseau |
 | `store.test.js` | Session, historique, mode hors ligne, avis provisoire, signalement différé |
-| `services.test.js` | Calcul du modèle sur le téléphone, adresse du serveur, contraste des couleurs |
+| `services.test.js` | Règles du diagnostic sur le téléphone, adresse du serveur, contraste des couleurs |
 | `parcours.test.js` | L'application entière : agriculteur, technicien, administrateur, arabe |
 | `ecrans.test.js` | Écran de résultat, formulaires, textes arabes complets |
 

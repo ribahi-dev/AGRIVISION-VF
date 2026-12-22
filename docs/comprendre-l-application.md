@@ -71,13 +71,13 @@ de clé Google. L'application lui envoie les foyers avec `injectJavaScript`, et 
 
 ## 8. Le diagnostic sans réseau
 
-`services/diagnosticLocal.js` ouvre le même modèle que le serveur. Le calcul est séparé dans
-`calculModele.js`, sans rien du téléphone, pour pouvoir le tester :
-
-- `versEntree` range les pixels par couleur (tous les rouges, puis les verts, puis les bleus) et les
-  normalise, comme pendant l'entraînement ;
-- `interpreter` change les scores en probabilités (*softmax*), garde la plus grande, puis la compare
-  au seuil.
+1. `services/diagnosticLocal.js` réduit la photo à un carré de 224 pixels et appelle notre module
+   Android.
+2. `modules/diagnostic-local/…/DiagnosticLocalModule.kt` est la seule partie en Kotlin. JavaScript ne
+   sait pas exécuter le modèle rapidement ; ce petit module appelle la bibliothèque officielle ONNX
+   Runtime. Il range les pixels par couleur, les normalise et renvoie un score par classe.
+3. `interpreter`, dans `calculModele.js`, change les scores en probabilités (*softmax*), garde la plus
+   grande, puis la compare au seuil. Cette fonction ne dépend pas du téléphone : elle est testée.
 
 **Question.** Que se passe-t-il si le téléphone normalise les pixels autrement que l'entraînement ?
 

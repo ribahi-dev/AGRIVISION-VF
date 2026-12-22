@@ -145,7 +145,8 @@ Autres commandes, depuis `infra/` :
 4. À la synchronisation, la réponse du serveur remplace l'avis.
 
 Un avis provisoire ne permet pas de signaler un foyer : seul un diagnostic confirmé par le serveur le
-peut. ONNX Runtime est un module natif : il fonctionne dans l'APK, pas dans Expo Go.
+peut. Le calcul est fait par un petit module Android en
+Kotlin (`mobile/modules/diagnostic-local`) : il existe dans l'APK, pas dans Expo Go ni sur iPhone.
 
 ## 9. Fabrication de l'APK
 

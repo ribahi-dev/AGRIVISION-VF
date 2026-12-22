@@ -1,19 +1,8 @@
-// Calculs autour du modèle. Fonctions pures, identiques à celles de backend/core/ia.py.
-const MOYENNE = [0.485, 0.456, 0.406];
-const ECART_TYPE = [0.229, 0.224, 0.225];
+// Règles autour du modèle, identiques à celles de backend/core/ia.py.
+// Moyenne et écart-type des couleurs rouge, vert et bleu pendant l'entraînement.
+export const MOYENNE = [0.485, 0.456, 0.406];
+export const ECART_TYPE = [0.229, 0.224, 0.225];
 const AUTRE = 'Autre'; // photo que le modèle ne sait pas analyser
-
-/** Range les pixels RVB par couleur et les normalise comme pendant l'entraînement. */
-export function versEntree(pixels, taille) {
-  const n = taille * taille;
-  const entree = new Float32Array(3 * n);
-  for (let i = 0; i < n; i += 1) {
-    for (let c = 0; c < 3; c += 1) {
-      entree[c * n + i] = (pixels[3 * i + c] / 255 - MOYENNE[c]) / ECART_TYPE[c];
-    }
-  }
-  return entree;
-}
 
 /** Transforme les scores bruts en résultat. maladies : liste enregistrée sur le téléphone. */
 export function interpreter(scores, { classes, seuil }, maladies) {

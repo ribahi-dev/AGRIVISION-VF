@@ -1,6 +1,6 @@
 /* global describe, it, expect */
 import infos from '../../../ml/modele/modele.json';
-import { interpreter, versEntree } from '../services/calculModele';
+import { interpreter } from '../services/calculModele';
 import { normaliserServeur } from '../services/serveur';
 import { couleurs } from '../theme';
 
@@ -12,14 +12,6 @@ const maladies = [
 const scores = (classe, force = 12) => infos.classes.map((c) => (c === classe ? force : 0));
 
 describe('diagnostic sur le téléphone', () => {
-  it('normalise les pixels comme le serveur', () => {
-    const entree = versEntree(Uint8Array.from([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]), 2);
-    expect(entree).toHaveLength(12);
-    expect(entree[0]).toBeCloseTo((1 - 0.485) / 0.229, 5); // rouge du premier pixel
-    expect(entree[5]).toBeCloseTo((1 - 0.456) / 0.224, 5); // vert du deuxième
-    expect(entree[10]).toBeCloseTo((1 - 0.406) / 0.225, 5); // bleu du troisième
-  });
-
   it('donne les trois résultats possibles', () => {
     expect(interpreter(scores('Tomato___Late_blight'), infos, maladies)).toMatchObject({
       resultat: 'malade', maladie: { id: 6 }, culture: 'Tomate',

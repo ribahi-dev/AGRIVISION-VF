@@ -34,7 +34,7 @@ export async function joindre(formulaire, uri) {
   formulaire.append('image', { uri, name: 'photo.jpg', type: 'image/jpeg' });
 }
 
-/** Carré central de la photo, réduit pour le modèle. Renvoie un JPEG en base64. */
+/** Carré central de la photo, réduit pour le modèle. Renvoie l'adresse d'un PNG, sans perte. */
 export async function reduireEnCarre(uri, taille) {
   const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
   const cote = Math.min(width, height);
@@ -46,6 +46,5 @@ export async function reduireEnCarre(uri, taille) {
   if (cote > 2 * taille) operation.resize({ width: 2 * taille, height: 2 * taille });
   operation.resize({ width: taille, height: taille });
   const image = await operation.renderAsync();
-  const { base64 } = await image.saveAsync({ compress: 1, format: SaveFormat.JPEG, base64: true });
-  return base64;
+  return (await image.saveAsync({ format: SaveFormat.PNG })).uri;
 }

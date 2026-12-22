@@ -29,7 +29,6 @@
       "supportsRTL": true
     },
     "plugins": [
-      "onnxruntime-react-native",
       "expo-font",
       "expo-asset",
       [
