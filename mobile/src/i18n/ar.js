@@ -1,5 +1,6 @@
 export default {
   culture_Tomate: 'الطماطم', 'culture_Pomme de terre': 'البطاطس', culture_Poivron: 'الفلفل',
+  culture_Olivier: 'الزيتون',
   reessayer: 'إعادة المحاولة', annuler: 'إلغاء', enregistrer: 'حفظ', continuer: 'متابعة',
   ouvrirReglages: 'فتح الإعدادات', supprimer: 'حذف', fermer: 'إغلاق', retour: 'رجوع',
   menuCompte: 'الحساب',
@@ -7,7 +8,7 @@ export default {
   resultat: 'النتيجة', fiche: 'بطاقة المرض', signalement: 'التبليغ عن بؤرة',
   alertes: 'التنبيهات', statistiques: 'الإحصائيات', comptes: 'الحسابات', zone: 'منطقة التنبيه',
   slogan: 'صوّر ورقة واحصل على رأي أولي.',
-  intro1: 'التقط صورة لورقة طماطم أو بطاطس أو فلفل.',
+  intro1: 'التقط صورة لورقة طماطم أو بطاطس أو فلفل أو زيتون.',
   intro2: 'اقرأ النتيجة والنصائح للتصرف.',
   intro3: 'توصّل بتنبيه عند ظهور بؤرة على بعد أقل من 10 كلم.',
   avertissement: 'النتيجة للمساعدة فقط ولا تعوض رأي التقني الفلاحي.',

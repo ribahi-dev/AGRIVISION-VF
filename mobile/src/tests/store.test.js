@@ -107,6 +107,16 @@ describe('historique', () => {
     expect((await local.lireReglage('catalogue:fr')).maladies).toHaveLength(1);
   });
 
+  it('recopie les fiches quand un nouveau modèle connaît d’autres maladies', async () => {
+    await local.ecrireReglage('catalogue:fr', { date: Date.now(), modele: 'ancien', maladies: [] });
+    simulerApi({
+      'GET /diseases': () => [200, [{ id: 9, nom: 'Œil de paon' }]],
+      'GET /diseases/9': () => [200, { nom: 'Œil de paon' }],
+    });
+    await store.dispatch(preparerHorsLigne());
+    expect((await local.lireReglage('catalogue:fr')).maladies).toHaveLength(1);
+  });
+
   it('n’essaie pas sans fin une photo refusée', async () => {
     simulerApi({ 'POST /scans': () => [400, { erreur: 'validation' }] });
     const { payload } = await store.dispatch(diagnostiquer('file:///a.jpg'));

@@ -1,6 +1,7 @@
 // Diagnostics : envoi, attente hors ligne et synchronisation (F3, F4, F6, F7).
 import { createSlice } from '@reduxjs/toolkit';
 
+import infos from '../../../ml/modele/modele.json';
 import { estTemporaire, lireErreur } from '../api/client';
 import * as api from '../api/routes';
 import { diagnostiquerSurTelephone } from '../services/diagnosticLocal';
@@ -55,18 +56,20 @@ export const diagnostiquer = action('historique/diagnostiquer', async (uri, { ge
 
 const UN_JOUR = 24 * 3600 * 1000;
 
-/** Une fois par jour, copie les maladies et leurs fiches : tout reste lisible sans réseau. */
+/** Une fois par jour, copie les maladies et leurs fiches : tout reste lisible sans réseau.
+ *  On recommence aussi quand l'application reçoit un nouveau modèle, qui connaît d'autres maladies. */
 export const preparerHorsLigne = action('historique/horsLigne', async (_, { getState }) => {
   const { langue } = getState().preferences;
   const ancien = await local.lireReglage(cleCatalogue(langue));
-  if (ancien && Date.now() - ancien.date < UN_JOUR) return ancien.maladies;
+  const recent = ancien?.modele === infos.version && Date.now() - ancien.date < UN_JOUR;
+  if (recent) return ancien.maladies;
   try {
     const maladies = await api.listerMaladies(langue);
     for (const { id } of maladies) {
       await local.ecrireReglage(cleFiche(id, langue), await api.lireFiche(id, langue));
     }
     // En dernier : si le réseau coupe avant, on recommencera la prochaine fois.
-    await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), maladies });
+    await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), modele: infos.version, maladies });
     return maladies;
   } catch (e) {
     if (ancien) return ancien.maladies; // sans réseau, l'ancienne copie convient

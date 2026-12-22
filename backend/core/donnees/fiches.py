@@ -1,6 +1,6 @@
 """Données de base : cultures, maladies et fiches en français et en arabe.
 
-Les codes viennent des dossiers de PlantVillage. Contenu rédigé à titre pédagogique :
+Les codes viennent des dossiers de PlantVillage ; ceux de l'olivier, de ml/photos_olivier.py. Contenu rédigé à titre pédagogique :
 IL DOIT ÊTRE VÉRIFIÉ par le groupe avec une source fiable (ONSSA, ONCA, agronome).
 """
 
@@ -9,6 +9,7 @@ CULTURES = {
     "tomate": ("Tomate", "Tomato___healthy"),
     "pomme_de_terre": ("Pomme de terre", "Potato___healthy"),
     "poivron": ("Poivron", "Pepper,_bell___healthy"),
+    "olivier": ("Olivier", "Olive___healthy"),
 }
 
 _CONSEIL_FR = (
@@ -84,6 +85,50 @@ _MILDIOU_AR = (
 )
 
 MALADIES = [
+    _maladie("olivier", "Olive___Peacock_spot",
+             ("Œil de paon de l'olivier",
+              ["Taches rondes brunes à noires sur la face supérieure des feuilles",
+               "Halo jaune autour des taches, comme un œil de plume de paon",
+               "Jaunissement puis chute des feuilles, rameaux dégarnis"],
+              ["Champignon Venturia oleaginea (ancien nom : Spilocaea oleagina)",
+               "Pluies d'automne, d'hiver et de début de printemps, autour de 15 °C",
+               "Feuilles mouillées pendant plus de 12 heures"],
+              ["Tailler pour aérer l'arbre et faire sécher les feuilles plus vite",
+               "Éviter l'excès d'azote et l'arrosage du feuillage",
+               "Surveiller les arbres avant les pluies d'automne et décider avec un technicien "
+               "d'un traitement préventif",
+               "Choisir des variétés peu sensibles pour les nouvelles plantations"]),
+             ("عين الطاووس على الزيتون",
+              ["بقع دائرية بنية إلى سوداء على الوجه العلوي للأوراق",
+               "هالة صفراء حول البقع تشبه عين ريشة الطاووس",
+               "اصفرار الأوراق ثم سقوطها وتعري الأغصان"],
+              ["فطر فنتوريا أولياجينيا (الاسم القديم: سبيلوسيا أولياجينا)",
+               "أمطار الخريف والشتاء وبداية الربيع، في حرارة تقارب 15 درجة",
+               "بقاء الأوراق مبللة أكثر من 12 ساعة"],
+              ["تقليم الشجرة لتهويتها حتى تجف الأوراق بسرعة",
+               "تجنب الإفراط في الأزوت وتبليل الأوراق عند السقي",
+               "مراقبة الأشجار قبل أمطار الخريف واتخاذ قرار المعالجة الوقائية مع تقني",
+               "اختيار أصناف قليلة الحساسية عند الغرس الجديد"])),
+    _maladie("olivier", "Olive___Aculus_olearius",
+             ("Acarien des bourgeons de l'olivier",
+              ["Feuilles déformées, courbées ou enroulées", "Taches claires et creux sur les feuilles",
+               "Bourgeons et fleurs qui sèchent puis tombent"],
+              ["Acarien Aculus olearius, invisible à l'œil nu (un ravageur, pas un champignon)",
+               "Multiplication au printemps sur les jeunes pousses",
+               "Disparition de ses ennemis naturels"],
+              ["Observer les jeunes pousses au printemps avec une forte loupe",
+               "Tolérer une faible présence : les dégâts sont rarement graves",
+               "Protéger les ennemis naturels, comme les acariens prédateurs et les coccinelles",
+               "En cas de forte attaque, demander un avis avant la floraison"]),
+             ("حلم براعم الزيتون",
+              ["أوراق مشوهة أو مقوسة أو ملتفة", "بقع فاتحة وانخفاضات على الأوراق",
+               "جفاف البراعم والأزهار ثم سقوطها"],
+              ["حلم أكولوس أولياريوس، لا يرى بالعين المجردة (آفة وليس فطرا)",
+               "تكاثره في الربيع على النموات الحديثة", "اختفاء أعدائه الطبيعيين"],
+              ["فحص النموات الحديثة في الربيع بعدسة قوية",
+               "تقبل الإصابة الخفيفة لأن أضرارها نادرا ما تكون خطيرة",
+               "حماية الأعداء الطبيعيين مثل الحلم المفترس والدعسوقة",
+               "عند الإصابة الشديدة، طلب استشارة قبل الإزهار"])),
     _maladie("poivron", "Pepper,_bell___Bacterial_spot",
              ("Tache bactérienne du poivron", *_TACHES_BACT_FR),
              ("التبقع البكتيري للفلفل", *_TACHES_BACT_AR)),

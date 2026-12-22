@@ -21,7 +21,7 @@ passe doit avoir 8 caractères ou plus.
 
 1. Ouvrez *Scanner* et autorisez la caméra, ou choisissez une photo dans la galerie.
 2. Cadrez une seule feuille, de près, nette et en plein jour. Les plantes reconnues sont la tomate,
-   la pomme de terre et le poivron.
+   la pomme de terre, le poivron et l'olivier.
 3. Touchez *Analyser*.
 
 | Résultat | Que faire |

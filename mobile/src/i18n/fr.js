@@ -9,7 +9,7 @@ export default {
   alertes: 'Alertes', statistiques: 'Statistiques', comptes: 'Comptes', zone: 'Zone d’alerte',
   // Présentation
   slogan: 'Photographiez une feuille, obtenez un premier avis.',
-  intro1: 'Prenez en photo une feuille de tomate, de pomme de terre ou de poivron.',
+  intro1: 'Prenez en photo une feuille de tomate, de pomme de terre, de poivron ou d’olivier.',
   intro2: 'Lisez le résultat et les conseils pour agir.',
   intro3: 'Recevez une alerte quand un foyer apparaît à moins de 10 km.',
   avertissement: 'Le résultat est une aide. Il ne remplace pas l’avis d’un technicien agricole.',
@@ -58,6 +58,7 @@ export default {
   signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
   introuvable: 'Cet élément n’est plus disponible.',
   culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
+  culture_Olivier: 'Olivier',
   // Fiche
   symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
   modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',
