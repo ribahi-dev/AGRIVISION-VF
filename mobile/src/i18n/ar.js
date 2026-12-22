@@ -1,4 +1,5 @@
 export default {
+  culture_Tomate: 'الطماطم', 'culture_Pomme de terre': 'البطاطس', culture_Poivron: 'الفلفل',
   reessayer: 'إعادة المحاولة', annuler: 'إلغاء', enregistrer: 'حفظ', continuer: 'متابعة',
   ouvrirReglages: 'فتح الإعدادات', supprimer: 'حذف', fermer: 'إغلاق', retour: 'رجوع',
   menuCompte: 'الحساب',

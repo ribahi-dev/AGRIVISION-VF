@@ -84,14 +84,28 @@ précision sera plus faible, et nous ne l'avons pas encore mesurée.
 
 Détail par maladie : [ml/modele/rapport.md](../ml/modele/rapport.md).
 
-## 5. Essais à la main
+## 5. Application sur émulateur Android
+
+GitHub installe l'APK sur Android 14 et joue ces parcours avec le vrai serveur (`mobile/e2e/`).
+
+| Parcours | Ce qui est vérifié |
+| --- | --- |
+| Avec réseau | Adresse du serveur, inscription, analyse d'une photo de mildiou, fiche, signalement, carte |
+| Mode avion | Avis provisoire du téléphone : même maladie que le serveur, 86 % de confiance contre 84 % |
+| Retour du réseau | La photo part seule, le résultat du serveur remplace l'avis, passage en arabe |
+
+Ces essais ont révélé cinq défauts, invisibles dans le navigateur et corrigés : arrêt de l'application
+sur les champs de saisie, boutons sans couleur, icône décalée, résultat vide quand les animations sont
+coupées, attente sans fin du GPS.
+
+## 6. Essais à la main
 
 | Essai | État |
 | --- | --- |
 | Parcours agriculteur, technicien, administrateur et arabe, dans Chrome | Fait |
 | Worker arrêté pendant un signalement, puis relancé : alertes créées | Fait |
-| Fond de carte OpenStreetMap | **À faire** (bloqué par le réseau de la machine d'essai) |
-| Installation sur un téléphone Android, caméra, GPS, mode avion | **À faire** |
+| Serveur en HTTPS, sauvegarde puis restauration, avec un certificat local | Fait |
+| Installation sur un vrai téléphone Android : caméra et GPS | **À faire** |
 | Photos réelles de feuilles (50 à 100) | **À faire** |
 
 ### Fiche d'essai sur téléphone

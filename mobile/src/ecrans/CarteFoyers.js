@@ -11,6 +11,7 @@ import { Entree, VerreFlou } from '../composants/Verre';
 import { CASABLANCA } from '../config';
 import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
 import { maPosition } from '../services/position';
+import { useNoms } from '../services/useNoms';
 import { chargerFoyers, deciderFoyer } from '../store/foyers';
 import { couleurs, espace, HAUTEUR_BARRE, rayon, styleStatut } from '../theme';
 
@@ -21,6 +22,7 @@ function DetailFoyer({ foyer, avecDistance, onFermer }) {
   const langue = useLangue();
   const dispatch = useDispatch();
   const role = useSelector((e) => e.session.utilisateur.role);
+  const { nomMaladie } = useNoms();
   const [charge, setCharge] = useState(null);
   const [erreur, setErreur] = useState(null);
 
@@ -39,7 +41,7 @@ function DetailFoyer({ foyer, avecDistance, onFermer }) {
         <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
         <BoutonIcone icone="close" libelle={t('fermer')} onPress={onFermer} />
       </View>
-      <Texte type="sousTitre">{foyer.maladie.nom}</Texte>
+      <Texte type="sousTitre">{nomMaladie(foyer.maladie)}</Texte>
       <Texte type="petit">
         {avecDistance
           && `${t('aDistance', { distance: formaterDistance(foyer.distance_m, langue) })} · `}

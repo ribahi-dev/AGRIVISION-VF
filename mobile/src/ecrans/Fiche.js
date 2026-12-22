@@ -8,6 +8,7 @@ import { lireFiche, modifierFiche } from '../api/routes';
 import { Bouton, Champ, Ecran, Erreur, Message, Squelette, Texte } from '../composants/base';
 import { Entree, Verre } from '../composants/Verre';
 import { useLangue, useT } from '../i18n';
+import { useNoms } from '../services/useNoms';
 import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
 import { cleFiche } from '../store/historique';
 import { couleurs, espace, voile } from '../theme';
@@ -20,6 +21,7 @@ const STYLES = {
 export default function Fiche({ route }) {
   const t = useT();
   const langue = useLangue();
+  const { nomCulture } = useNoms();
   const { id } = route.params;
   const administrateur = useSelector((e) => e.session.utilisateur.role === 'administrateur');
   const [fiche, setFiche] = useState(null);
@@ -70,7 +72,7 @@ export default function Fiche({ route }) {
   return (
     <Ecran>
       <View>
-        <Texte type="petit" poids={600} style={styles.culture}>{fiche.culture}</Texte>
+        <Texte type="petit" poids={600} style={styles.culture}>{nomCulture(fiche.culture)}</Texte>
         <Texte type="titre">{fiche.nom}</Texte>
       </View>
       {horsLigne && <Message>{t('horsLigne')}</Message>}

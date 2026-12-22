@@ -43,8 +43,9 @@ function serveur(compte) {
     'POST /auth/logout': () => [204, null],
     'PATCH /me': ({ data }) => { moi = { ...moi, ...JSON.parse(data) }; return [200, moi]; },
     'POST /scans': () => [201, { ...malade, fiche }],
-    'GET /scans': () => [200, { results: [], next: null }],
-    'GET /diseases': () => [200, [{ id: 4, nom: 'Mildiou de la tomate', culture: 'Tomate' }]],
+    'GET /scans': () => [200, { results: [malade], next: null }],
+    'GET /diseases': ({ params }) => [200, [{ id: 4, culture: 'Tomate',
+      nom: params?.langue === 'ar' ? 'اللفحة المتأخرة' : 'Mildiou de la tomate' }]],
     'GET /diseases/4': () => [200, fiche],
     'PATCH /diseases/4': ({ data }) => [200, { ...fiche, ...JSON.parse(data) }],
     'GET /reports': () => [200, { source: 'redis', foyers: [foyer] }],
@@ -137,5 +138,8 @@ describe('parcours complets', () => {
     await fireEvent.press(screen.getAllByLabelText(fr.retour).at(-1));
     await toucher('العربية');
     await attendre(ar.deconnexion);
+    // Les noms des maladies suivent la langue, même pour un diagnostic déjà enregistré.
+    await onglet(ar.accueil);
+    await attendre('اللفحة المتأخرة');
   });
 });

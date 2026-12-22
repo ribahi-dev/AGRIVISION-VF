@@ -11,6 +11,8 @@ Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **No
 
 > Le résultat est une aide, pas un diagnostic officiel. En cas de doute, consulter un technicien agricole.
 
+![Accueil, résultat, avis sans réseau, carte, historique et accueil en arabe](docs/images/apercu.jpg)
+
 ## Architecture
 
 ```text

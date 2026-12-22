@@ -6,17 +6,20 @@ import { Champ, Choix, Message, Texte, Vide } from '../composants/base';
 import LigneDiagnostic from '../composants/LigneDiagnostic';
 import Liste from '../composants/Liste';
 import { useT } from '../i18n';
+import { useNoms } from '../services/useNoms';
 import { synchroniser } from '../store/historique';
 import { espace } from '../theme';
 
 const sansAccent = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** Filtre par résultat et par texte. Fonction pure, donc facile à tester. */
-export function filtrer(liste, resultat, recherche) {
+const texteParDefaut = (d) => `${d.maladie?.nom ?? ''} ${d.culture ?? ''}`;
+
+/** Filtre par résultat et par texte. nommer(d) donne le texte affiché, dans lequel on cherche. */
+export function filtrer(liste, resultat, recherche, nommer = texteParDefaut) {
   const mots = sansAccent(recherche.trim());
   return liste.filter((d) =>
     (!resultat || d.resultat === resultat)
-    && (!mots || sansAccent(`${d.maladie?.nom ?? ''} ${d.culture ?? ''}`).includes(mots)));
+    && (!mots || sansAccent(nommer(d)).includes(mots)));
 }
 
 export default function Historique({ navigation }) {
@@ -25,7 +28,10 @@ export default function Historique({ navigation }) {
   const { liste, chargement, erreur } = useSelector((e) => e.historique);
   const [resultat, setResultat] = useState(null);
   const [recherche, setRecherche] = useState('');
-  const visibles = useMemo(() => filtrer(liste, resultat, recherche), [liste, resultat, recherche]);
+  const { nomMaladie, nomCulture } = useNoms();
+  const visibles = useMemo(
+    () => filtrer(liste, resultat, recherche, (d) => `${nomMaladie(d.maladie) ?? ''} ${nomCulture(d.culture) ?? ''}`),
+    [liste, resultat, recherche, nomMaladie, nomCulture]);
   const actualiser = () => dispatch(synchroniser());
 
   return (

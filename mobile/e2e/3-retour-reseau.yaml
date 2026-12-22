@@ -15,6 +15,6 @@ appId: ma.agrivision.app
 - tapOn: "Profil"
 - scrollUntilVisible: { element: "العربية" }
 - tapOn: "العربية"
-- extendedWaitUntil: { visible: "تسجيل الخروج", timeout: 60000 }
+- extendedWaitUntil: { visible: "آخر الفحوصات", timeout: 60000 }
 - waitForAnimationToEnd
 - takeScreenshot: 16-arabe

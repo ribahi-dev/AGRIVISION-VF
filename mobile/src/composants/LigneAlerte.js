@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
+import { useNoms } from '../services/useNoms';
 import { couleurs, espace, styleStatut } from '../theme';
 import { Pastille, Texte } from './base';
 import { Verre } from './Verre';
@@ -12,6 +13,7 @@ const EXPLICATIONS = {
 export default function LigneAlerte({ alerte, onPress }) {
   const t = useT();
   const langue = useLangue();
+  const { nomMaladie } = useNoms();
   const { foyer, lue } = alerte;
   const modele = styleStatut[foyer.statut];
   return (
@@ -27,7 +29,7 @@ export default function LigneAlerte({ alerte, onPress }) {
       </View>
       <Texte poids={600}>
         {t('alerteTitre', {
-          maladie: foyer.maladie.nom, distance: formaterDistance(foyer.distance_m, langue),
+          maladie: nomMaladie(foyer.maladie), distance: formaterDistance(foyer.distance_m, langue),
         })}
       </Texte>
       <Texte type="petit">{t(EXPLICATIONS[foyer.statut])}</Texte>

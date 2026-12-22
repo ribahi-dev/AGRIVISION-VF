@@ -11,11 +11,13 @@ import { useT } from '../i18n';
 import { maPosition } from '../services/position';
 import { signaler } from '../store/historique';
 import { vibrer } from '../services/vibration';
+import { useNoms } from '../services/useNoms';
 import { couleurs, espace, rayon, voile } from '../theme';
 
 export default function Signalement({ route, navigation }) {
   const t = useT();
   const dispatch = useDispatch();
+  const { nomMaladie } = useNoms();
   const diagnostic = useSelector((e) => e.historique.liste.find((d) => d.id === route.params.id));
   const { latitude, longitude } = useSelector((e) => e.session.utilisateur);
   const [centre, setCentre] = useState(latitude != null ? { latitude, longitude } : CASABLANCA);
@@ -66,7 +68,7 @@ export default function Signalement({ route, navigation }) {
   }
   return (
     <Ecran>
-      <Texte type="titre">{diagnostic.maladie?.nom}</Texte>
+      <Texte type="titre">{nomMaladie(diagnostic.maladie)}</Texte>
       <View>
         <Texte type="sousTitre">{t('positionFoyer')}</Texte>
         <Texte type="petit">{t('positionFoyerAide')}</Texte>

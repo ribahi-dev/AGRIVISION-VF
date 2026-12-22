@@ -57,6 +57,7 @@ export default {
   envoyerMaintenant: 'Envoyer maintenant', voirFiche: 'Voir la fiche et les conseils',
   signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
   introuvable: 'Cet élément n’est plus disponible.',
+  culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
   // Fiche
   symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
   modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',

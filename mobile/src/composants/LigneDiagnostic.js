@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { formaterDate, useLangue, useT } from '../i18n';
+import { useNoms } from '../services/useNoms';
 import { couleurs, espace, rayon, styleResultat } from '../theme';
 import { Pastille, Texte } from './base';
 import { Verre } from './Verre';
@@ -14,7 +15,8 @@ export default function LigneDiagnostic({ diagnostic: d, onPress }) {
   const langue = useLangue();
   const modele = styleResultat[d.resultat] ?? styleResultat.incertain;
   const statut = t(cleResultat(d.resultat));
-  const nom = (d.maladie ?? d.avis?.maladie)?.nom ?? d.culture;
+  const { nomMaladie, nomCulture } = useNoms();
+  const nom = nomMaladie(d.maladie ?? d.avis?.maladie) ?? nomCulture(d.culture);
   return (
     <Verre onPress={onPress} style={styles.ligne}>
       {d.image ? <Image source={{ uri: d.image }} style={styles.image} /> : (

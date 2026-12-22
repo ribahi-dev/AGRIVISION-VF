@@ -10,6 +10,7 @@ import { cleResultat } from '../composants/LigneDiagnostic';
 import { Entree, Verre } from '../composants/Verre';
 import { useT } from '../i18n';
 import { vibrer } from '../services/vibration';
+import { useNoms } from '../services/useNoms';
 import { synchroniser } from '../store/historique';
 import { couleurs, espace, rayon, styleResultat } from '../theme';
 
@@ -20,6 +21,7 @@ const AIDES = {
 export default function Resultat({ route, navigation }) {
   const t = useT();
   const dispatch = useDispatch();
+  const { nomMaladie, nomCulture } = useNoms();
   const { liste, chargement } = useSelector((e) => e.historique);
   const d = liste.find((x) => x.id === route.params.id);
   const resultat = d?.resultat;
@@ -50,9 +52,9 @@ export default function Resultat({ route, navigation }) {
         <Verre teinte={modele.couleur} style={styles.verdict}>
           <View style={styles.verdictTexte}>
             <Texte type="titre" style={styles.nom}>
-              {vu.maladie?.nom ?? vu.culture ?? t(cleResultat(vu.resultat))}
+              {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
             </Texte>
-            {vu.maladie && <Texte type="petit">{vu.culture}</Texte>}
+            {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
             {AIDES[vu.resultat] && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
           </View>
           {vu.confiance != null && (

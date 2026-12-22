@@ -59,13 +59,19 @@ const UN_JOUR = 24 * 3600 * 1000;
 export const preparerHorsLigne = action('historique/horsLigne', async (_, { getState }) => {
   const { langue } = getState().preferences;
   const ancien = await local.lireReglage(cleCatalogue(langue));
-  if (ancien && Date.now() - ancien.date < UN_JOUR) return;
-  const maladies = await api.listerMaladies(langue);
-  for (const { id } of maladies) {
-    await local.ecrireReglage(cleFiche(id, langue), await api.lireFiche(id, langue));
+  if (ancien && Date.now() - ancien.date < UN_JOUR) return ancien.maladies;
+  try {
+    const maladies = await api.listerMaladies(langue);
+    for (const { id } of maladies) {
+      await local.ecrireReglage(cleFiche(id, langue), await api.lireFiche(id, langue));
+    }
+    // En dernier : si le réseau coupe avant, on recommencera la prochaine fois.
+    await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), maladies });
+    return maladies;
+  } catch (e) {
+    if (ancien) return ancien.maladies; // sans réseau, l'ancienne copie convient
+    throw e;
   }
-  // En dernier : si le réseau coupe avant, on recommencera la prochaine fois.
-  await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), maladies });
 });
 
 export const signaler = action('historique/signaler', async (signalement, { getState }) => {
@@ -118,7 +124,8 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
 export const cleFiche = (id, langue) => `fiche:${id}:${langue}`;
 export const cleCatalogue = (langue) => `catalogue:${langue}`;
 
-const vide = { liste: [], chargement: false, erreur: null, derniereSynchro: null };
+// noms : { identifiant: nom de la maladie dans la langue affichée }
+const vide = { liste: [], noms: {}, chargement: false, erreur: null, derniereSynchro: null };
 
 const historique = createSlice({
   name: 'historique',
@@ -128,6 +135,9 @@ const historique = createSlice({
     b.addCase(chargerHistorique.fulfilled, (etat, { payload }) => { etat.liste = payload; });
     b.addCase(diagnostiquer.fulfilled, (etat, { payload }) => {
       etat.liste = [payload, ...etat.liste.filter((d) => d.id !== payload.id)];
+    });
+    b.addCase(preparerHorsLigne.fulfilled, (etat, { payload }) => {
+      etat.noms = Object.fromEntries(payload.map((m) => [m.id, m.nom]));
     });
     b.addCase(synchroniser.pending, (etat) => { etat.chargement = true; });
     b.addCase(synchroniser.fulfilled, (etat, { payload }) => {

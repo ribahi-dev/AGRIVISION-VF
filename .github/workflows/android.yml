@@ -60,22 +60,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: captures, path: mobile/e2e/captures }
-      - name: Aperçu (temporaire)
-        if: always()
-        working-directory: mobile/e2e
-        run: |
-          pip install -q pillow
-          python3 - <<'P'
-          import base64,glob,io,os
-          from PIL import Image
-          l=sorted(glob.glob('captures/*.png'))
-          for i in range(0,len(l),5):
-              ims=[Image.open(f).convert('RGB') for f in l[i:i+5]]; ims=[x.resize((400,x.height*400//x.width)) for x in ims]
-              p=Image.new('RGB',(410*len(ims),max(x.height for x in ims)))
-              for k,x in enumerate(ims): p.paste(x,(410*k,0))
-              b=io.BytesIO(); p.save(b,'JPEG',quality=70); t=base64.b64encode(b.getvalue()).decode()
-              for k in range(0,len(t),8000): print(f'@@{i//5}@'+t[k:k+8000])
-          P
       - if: failure()
         run: cat mobile/e2e/captures/journal.txt | tail -200
 
