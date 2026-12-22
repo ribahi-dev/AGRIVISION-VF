@@ -10,18 +10,33 @@ inputs:
 runs:
   using: composite
   steps:
+    # Même code, même APK : on ne le refabrique pas quand seuls les essais ou les guides changent.
+    - id: garde
+      uses: actions/cache/restore@v4
+      with:
+        path: app-release.apk
+        key: apk-${{ inputs.processeurs }}-${{ inputs.adresse }}-${{ hashFiles('mobile/src/**', '!mobile/src/tests/**', 'mobile/modules/**', 'mobile/assets/**', 'mobile/*.js*', 'ml/modele/**', '.github/actions/**') }}
     - uses: actions/setup-node@v4
+      if: steps.garde.outputs.cache-hit != 'true'
       with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
     - uses: actions/setup-java@v4
+      if: steps.garde.outputs.cache-hit != 'true'
       with: { distribution: temurin, java-version: 17 }
     - name: Créer le projet Android
+      if: steps.garde.outputs.cache-hit != 'true'
       shell: bash
       working-directory: mobile
       run: npm ci && npx expo prebuild --platform android --no-install
     - name: Construire
+      if: steps.garde.outputs.cache-hit != 'true'
       shell: bash
       working-directory: mobile/android
       env: { EXPO_PUBLIC_API_URL: "${{ inputs.adresse }}" }
       run: |
         ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ inputs.processeurs }}
         cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE"
+    - uses: actions/cache/save@v4
+      if: steps.garde.outputs.cache-hit != 'true'
+      with:
+        path: app-release.apk
+        key: ${{ steps.garde.outputs.cache-primary-key }}

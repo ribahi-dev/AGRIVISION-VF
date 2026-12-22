@@ -13,6 +13,8 @@ fin() {
 }
 trap fin EXIT
 
+# Un avertissement du système (« … ne répond pas ») cacherait l'application.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$apk"
 adb push "$photo" /sdcard/Pictures/feuille.jpg
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/feuille.jpg
