@@ -1,0 +1,70 @@
+# AgriVision Maroc
+
+Application mobile qui donne un premier avis sur la maladie d'une plante à partir d'une photo,
+et qui prévient les agriculteurs voisins quand un foyer apparaît.
+
+Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **NoSQL & Big Data**.
+
+> Le résultat est une aide, pas un diagnostic officiel. En cas de doute, consulter un technicien agricole.
+
+## Architecture
+
+```text
+Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : comptes, diagnostics
+                                       │     ├──> MongoDB    : fiches, signalements, alertes
+                                       │     └──> Redis      : cache, carte, jetons révoqués
+                                       └── modèle ONNX
+                       Worker Django ──> les trois bases : alertes, nettoyage
+```
+
+| Dossier | Contenu |
+| --- | --- |
+| `mobile/` | Application React Native (Expo, JavaScript) |
+| `backend/` | API et worker (Django REST Framework) |
+| `infra/` | Docker Compose, comptes des bases, réplication, démonstrations |
+| `ml/` | Entraînement du modèle et export ONNX |
+| `docs/` | Documentation |
+
+## Démarrer
+
+Il faut Git, Docker Desktop, Python 3 et Node.js LTS.
+
+### 1. Le serveur et les bases
+
+```bash
+git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
+cd PROJET-DEV-MOBILE-V1
+python infra/generer_env.py 192.168.1.20   # remplacer par l'adresse IP Wi-Fi du PC
+cd infra
+docker compose --profile simple up -d --build
+```
+
+Test : <http://localhost:8000/api/health> répond `{"etat":"ok"}`.
+
+L'adresse IP s'obtient avec `ipconfig` sous Windows, ou `ip addr` sous Linux.
+
+### 2. Créer un administrateur ou un technicien
+
+L'inscription dans l'application crée toujours un agriculteur.
+
+```bash
+docker compose exec api python manage.py creer_compte chef@exemple.ma "Chef" administrateur
+```
+
+### 3. L'application mobile
+
+Voir [mobile/README.md](mobile/README.md).
+
+## Tester le serveur
+
+Les tests utilisent les vraies bases du profil `simple`, dans des bases séparées.
+
+```bash
+cd infra
+docker compose --profile simple up -d
+docker compose --profile simple --profile tests run --rm tests
+```
+
+## Documentation
+
+- [Comprendre le code du serveur](docs/comprendre-le-serveur.md)

@@ -1,0 +1,7 @@
+# Les scripts lancés dans les conteneurs Linux doivent garder des fins de ligne LF,
+# même quand le dépôt est cloné sous Windows.
+* text=auto
+*.sh text eol=lf
+*.js text eol=lf
+*.py text eol=lf
+*.onnx binary
