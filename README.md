@@ -69,3 +69,7 @@ docker compose --profile simple --profile tests run --rm tests
 
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)
 - [Comprendre le code de l'application](docs/comprendre-l-application.md)
+- [Comprendre et refaire le modèle d'IA](ml/README.md)
+- [Guide d'utilisation](docs/guide-utilisateur.md)
+- [Documentation technique](docs/documentation-technique.md) : bases, API, sécurité, réplication
+- [Rapport de tests](docs/rapport-de-tests.md) : tests, pannes, performances

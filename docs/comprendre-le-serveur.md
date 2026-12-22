@@ -15,7 +15,7 @@ répondre sans regarder, vous avez compris.
 | `core/vues/` | Une classe par adresse : elle vérifie, lit ou écrit, puis répond |
 | `core/jetons.py` | Vérification et révocation des jetons |
 | `core/fiches.py` | Lecture d'une fiche : Redis, sinon MongoDB |
-| `core/ia.py` | Diagnostic d'une photo (simulé tant que le modèle est absent) |
+| `core/ia.py` | Diagnostic d'une photo avec le modèle de `ml/modele/` (simulé s'il est absent) |
 | `core/worker.py` | Le processus de fond |
 | `core/tests/` | Les tests automatiques |
 
