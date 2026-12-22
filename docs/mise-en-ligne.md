@@ -75,11 +75,11 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile simple
 
 ## Publier une nouvelle version de l'APK
 
-```bash
-git tag v1.0.1 && git push origin v1.0.1
-```
+Dans GitHub : *Releases > Draft a new release*, créez une étiquette comme `v1.0.1`, puis *Publish
+release*. En ligne de commande : `git tag v1.0.1 && git push origin v1.0.1`.
 
-GitHub fabrique l'APK, joue les parcours sur un émulateur, puis publie le fichier dans *Releases*.
+GitHub fabrique l'APK, joue les parcours sur un émulateur, puis ajoute le fichier à
+cette version, environ 25 minutes plus tard.
 Augmentez aussi `version` et `versionCode` dans `mobile/app.json`.
 
 L'APK est signé avec la clé de démonstration d'Android. Elle suffit pour l'installer à la main. Le

@@ -77,7 +77,9 @@ jobs:
       - run: zip -qr captures.zip captures
       - name: Publier l'APK
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: >
-          gh release create "$GITHUB_REF_NAME" AgriVision-Maroc.apk captures.zip
-          --repo "$GITHUB_REPOSITORY" --title "AgriVision Maroc $GITHUB_REF_NAME"
-          --notes "Téléchargez AgriVision-Maroc.apk sur un téléphone Android 10 ou plus récent. Voir docs/guide-utilisateur.md."
+        run: |
+          # La version existe déjà si on l'a créée depuis la page Releases de GitHub.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "AgriVision Maroc $GITHUB_REF_NAME" \
+              --notes "Téléchargez AgriVision-Maroc.apk sur un téléphone Android 10 ou plus récent. Voir docs/guide-utilisateur.md."
+          gh release upload "$GITHUB_REF_NAME" AgriVision-Maroc.apk captures.zip --repo "$GITHUB_REPOSITORY" --clobber
