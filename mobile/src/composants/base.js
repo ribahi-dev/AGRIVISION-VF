@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   },
   boutonPlein: { boxShadow: `0 10px 28px ${voile(couleurs.violet, 0.38)}` },
   boutonFond: {
-    ...StyleSheet.absoluteFillObject, borderRadius: rayon.m, borderWidth: 1,
+    position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: rayon.m, borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',
   },
   boutonVerre: { backgroundColor: couleurs.verreFort, borderWidth: 1, borderColor: couleurs.bordure },
