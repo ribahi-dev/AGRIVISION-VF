@@ -2,7 +2,7 @@
 name: Android
 on:
   pull_request:
-    paths: ["mobile/**", "ml/modele/**", ".github/workflows/android.yml"]
+    paths: ["mobile/**", "ml/modele/**", ".github/workflows/android.yml", ".github/actions/**"]
   push:
     tags: ["v*"]
 
@@ -14,44 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Presque tous les téléphones ont un processeur ARM ; l'émulateur de GitHub, un x86_64.
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - nom: telephone # presque tous les téléphones
-            processeurs: arm64-v8a,armeabi-v7a
-          - nom: emulateur # l'émulateur des serveurs GitHub
-            processeurs: x86_64
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - run: npm ci
-        working-directory: mobile
-      - name: Créer le projet Android
-        working-directory: mobile
-        run: npx expo prebuild --platform android --no-install
-      - name: Construire l'APK
-        working-directory: mobile/android
-        env: { EXPO_PUBLIC_API_URL: "${{ vars.API_URL }}" } # facultatif : voir docs/mise-en-ligne.md
-        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ matrix.processeurs }}
-      - run: cp mobile/android/app/build/outputs/apk/release/app-release.apk agrivision-${{ matrix.nom }}.apk && ls -lh *.apk
+      - uses: ./.github/actions/construire-apk
+        with: { processeurs: "arm64-v8a,armeabi-v7a", adresse: "${{ vars.API_URL }}" }
+      - run: mv app-release.apk AgriVision-Maroc.apk && ls -lh *.apk
       - uses: actions/upload-artifact@v4
-        with: { name: "apk-${{ matrix.nom }}", path: "*.apk", compression-level: 0 }
+        with: { name: apk, path: AgriVision-Maroc.apk, compression-level: 0 }
 
   essai:
-    needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk-emulateur }
+      - uses: ./.github/actions/construire-apk
+        with: { processeurs: x86_64 }
       - name: Démarrer le serveur
         run: |
           python3 infra/generer_env.py 10.0.2.2 # adresse du PC vue par l’émulateur
@@ -75,25 +56,41 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: false
-          script: bash mobile/e2e/essai.sh agrivision-emulateur.apk feuille.jpg
+          script: bash mobile/e2e/essai.sh app-release.apk feuille.jpg
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: captures, path: mobile/e2e/captures }
+      - name: Aperçu (temporaire)
+        if: always()
+        working-directory: mobile/e2e
+        run: |
+          pip install -q pillow && find . "$HOME/.maestro/tests" -name '*.png'
+          python3 - <<'P'
+          import base64,glob,io,os
+          from PIL import Image
+          l=sorted(glob.glob('captures/*.png'))+sorted(glob.glob(os.path.expanduser('~/.maestro/tests/*/*.png')))
+          for i in range(0,len(l),5):
+              ims=[Image.open(f).convert('RGB') for f in l[i:i+5]]; ims=[x.resize((400,x.height*400//x.width)) for x in ims]
+              p=Image.new('RGB',(410*len(ims),max(x.height for x in ims)))
+              for k,x in enumerate(ims): p.paste(x,(410*k,0))
+              b=io.BytesIO(); p.save(b,'JPEG',quality=70); t=base64.b64encode(b.getvalue()).decode()
+              for k in range(0,len(t),8000): print(f'@@{i//5}@'+t[k:k+8000])
+          P
       - if: failure()
         run: cat mobile/e2e/captures/journal.txt | tail -200
 
   publier:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: essai
+    needs: [apk, essai]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: apk-telephone }
+        with: { name: apk }
       - uses: actions/download-artifact@v4
         with: { name: captures, path: captures }
-      - run: zip -qr captures.zip captures && mv agrivision-telephone.apk AgriVision-Maroc.apk
+      - run: zip -qr captures.zip captures
       - name: Publier l'APK
         env: { GH_TOKEN: "${{ github.token }}" }
         run: >

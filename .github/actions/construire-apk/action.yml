@@ -1,0 +1,27 @@
+name: Construire l'APK
+description: Crée le projet Android avec Expo, puis construit app-release.apk à la racine.
+inputs:
+  processeurs:
+    description: Types de processeur, séparés par des virgules
+    required: true
+  adresse:
+    description: Adresse de l'API connue par l'APK (facultatif, voir docs/mise-en-ligne.md)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+    - uses: actions/setup-java@v4
+      with: { distribution: temurin, java-version: 17 }
+    - name: Créer le projet Android
+      shell: bash
+      working-directory: mobile
+      run: npm ci && npx expo prebuild --platform android --no-install
+    - name: Construire
+      shell: bash
+      working-directory: mobile/android
+      env: { EXPO_PUBLIC_API_URL: "${{ inputs.adresse }}" }
+      run: |
+        ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ inputs.processeurs }}
+        cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE"

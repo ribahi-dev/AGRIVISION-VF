@@ -43,6 +43,8 @@ export function Ecran({ children, rafraichissement, onglet, teinte }) {
   );
 }
 
+// Calculé ici : une animation ne peut pas appeler une fonction ordinaire comme voile().
+const CHAMP_ACTIF = voile(couleurs.violet, 0.14);
 const POIDS = { titre: 700, sousTitre: 600, geant: 700 };
 
 export function Texte({ style, type = 'normal', poids = POIDS[type] ?? 400, ...props }) {
@@ -98,7 +100,7 @@ export function Champ({ libelle, aide, erreur, style, icone, secret, onFocus, on
     borderColor: erreur ? couleurs.malade
       : interpolateColor(actif.value, [0, 1], [couleurs.bordure, couleurs.violetClair]),
     backgroundColor: interpolateColor(
-      actif.value, [0, 1], [couleurs.verre, voile(couleurs.violet, 0.14)]),
+      actif.value, [0, 1], [couleurs.verre, CHAMP_ACTIF]),
   }), [erreur]);
   return (
     <View style={styles.champ}>
