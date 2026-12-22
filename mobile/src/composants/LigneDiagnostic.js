@@ -16,7 +16,8 @@ export default function LigneDiagnostic({ diagnostic: d, onPress }) {
   const modele = styleResultat[d.resultat] ?? styleResultat.incertain;
   const statut = t(cleResultat(d.resultat));
   const { nomMaladie, nomCulture } = useNoms();
-  const nom = nomMaladie(d.maladie ?? d.avis?.maladie) ?? nomCulture(d.culture);
+  const nom = nomMaladie(d.maladie ?? d.avis?.maladie) ?? nomCulture(d.culture)
+    ?? (d.complet && `${d.complet.plante} : ${d.complet.probleme}`);
   return (
     <Verre onPress={onPress} style={styles.ligne}>
       {d.image ? <Image source={{ uri: d.image }} style={styles.image} /> : (

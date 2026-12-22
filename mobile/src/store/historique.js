@@ -77,6 +77,25 @@ export const preparerHorsLigne = action('historique/horsLigne', async (_, { getS
   }
 });
 
+/**
+ * Diagnostic complet : lu sur le téléphone s'il existe déjà, sinon demandé au serveur.
+ * dejaVu : ne rien demander au serveur, car l'utilisateur n'a pas encore donné son accord.
+ */
+export const diagnostiquerComplet = action('historique/complet', async ({ id, dejaVu }, { getState }) => {
+  const { langue } = getState().preferences;
+  const enregistre = await local.lireReglage(cleComplet(id, langue));
+  if (enregistre || dejaVu) return enregistre;
+  const complet = await api.demanderComplet(id, langue);
+  await local.ecrireReglage(cleComplet(id, langue), complet);
+  const diagnostic = getState().historique.liste.find((d) => d.id === id);
+  if (diagnostic && complet.est_une_plante) {
+    await local.ecrireDiagnostic(idUtilisateur(getState), {
+      ...diagnostic, complet: { plante: complet.plante, probleme: complet.probleme },
+    });
+  }
+  return complet;
+});
+
 export const signaler = action('historique/signaler', async (signalement, { getState }) => {
   const utilisateurId = idUtilisateur(getState);
   try {
@@ -114,7 +133,7 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
   }
   const images = Object.fromEntries(locaux.map((d) => [d.id, d.image]));
   for (let page = 1, suite = true; suite; page += 1) {
-    const { results, next } = await api.listerDiagnostics(page);
+    const { results, next } = await api.listerDiagnostics(page, langue);
     for (const d of results) {
       await local.ecrireDiagnostic(utilisateurId, { ...d, image: images[d.id] });
     }
@@ -125,6 +144,7 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
 });
 
 export const cleFiche = (id, langue) => `fiche:${id}:${langue}`;
+export const cleComplet = (id, langue) => `complet:${id}:${langue}`;
 export const cleCatalogue = (langue) => `catalogue:${langue}`;
 
 // noms : { identifiant: nom de la maladie dans la langue affichée }
@@ -138,6 +158,12 @@ const historique = createSlice({
     b.addCase(chargerHistorique.fulfilled, (etat, { payload }) => { etat.liste = payload; });
     b.addCase(diagnostiquer.fulfilled, (etat, { payload }) => {
       etat.liste = [payload, ...etat.liste.filter((d) => d.id !== payload.id)];
+    });
+    b.addCase(diagnostiquerComplet.fulfilled, (etat, { payload, meta }) => {
+      const diagnostic = etat.liste.find((d) => d.id === meta.arg.id);
+      if (diagnostic && payload?.est_une_plante) {
+        diagnostic.complet = { plante: payload.plante, probleme: payload.probleme };
+      }
     });
     b.addCase(preparerHorsLigne.fulfilled, (etat, { payload }) => {
       etat.noms = Object.fromEntries(payload.map((m) => [m.id, m.nom]));

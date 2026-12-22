@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import Anneau from '../composants/Anneau';
 import { Bouton, Ecran, Message, Pastille, Texte, Vide } from '../composants/base';
+import DiagnosticComplet from '../composants/DiagnosticComplet';
 import { cleResultat } from '../composants/LigneDiagnostic';
 import { Entree, Verre } from '../composants/Verre';
 import { useT } from '../i18n';
@@ -55,7 +56,7 @@ export default function Resultat({ route, navigation }) {
               {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
             </Texte>
             {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
-            {AIDES[vu.resultat] && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
+            {AIDES[vu.resultat] && !(d.complet_disponible && vu.resultat === 'incertain') && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
           </View>
           {vu.confiance != null && (
             <View accessible accessibilityLabel={t('confiance', { valeur: Math.round(vu.confiance * 100) })}>
@@ -64,6 +65,10 @@ export default function Resultat({ route, navigation }) {
           )}
         </Verre>
       </Entree>
+
+      {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
+        <DiagnosticComplet key={d.id} diagnostic={d} />
+      )}
 
       <Entree rang={2} style={styles.actions}>
         {d.resultat === 'en_attente' && (

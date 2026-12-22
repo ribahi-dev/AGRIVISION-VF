@@ -27,6 +27,9 @@ x-env-app: &env-app
   MONGO_LECTURE_PASSWORD: ${MONGO_READONLY_PASSWORD}
   REDIS_USER: agri_app
   REDIS_PASSWORD: ${REDIS_APP_PASSWORD}
+  # Diagnostic complet de toutes les plantes : facultatif, désactivé sans clé.
+  GEMINI_CLE: ${GEMINI_CLE:-}
+  GEMINI_MODELES: ${GEMINI_MODELES:-}
 
 x-env-worker: &env-worker
   <<: *env-django

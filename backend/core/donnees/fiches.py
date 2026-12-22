@@ -1,6 +1,7 @@
 """Données de base : cultures, maladies et fiches en français et en arabe.
 
-Les codes viennent des dossiers de PlantVillage ; ceux de l'olivier, de ml/photos_olivier.py. Contenu rédigé à titre pédagogique :
+Les codes viennent des dossiers de PlantVillage ; ceux de l'olivier, de
+ml/photos_olivier.py. Contenu rédigé à titre pédagogique :
 IL DOIT ÊTRE VÉRIFIÉ par le groupe avec une source fiable (ONSSA, ONCA, agronome).
 """
 
@@ -111,7 +112,8 @@ MALADIES = [
                "اختيار أصناف قليلة الحساسية عند الغرس الجديد"])),
     _maladie("olivier", "Olive___Aculus_olearius",
              ("Acarien des bourgeons de l'olivier",
-              ["Feuilles déformées, courbées ou enroulées", "Taches claires et creux sur les feuilles",
+              ["Feuilles déformées, courbées ou enroulées",
+               "Taches claires et creux sur les feuilles",
                "Bourgeons et fleurs qui sèchent puis tombent"],
               ["Acarien Aculus olearius, invisible à l'œil nu (un ravageur, pas un champignon)",
                "Multiplication au printemps sur les jeunes pousses",
