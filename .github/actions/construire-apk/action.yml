@@ -36,6 +36,13 @@ runs:
       working-directory: mobile/android
       env: { EXPO_PUBLIC_API_URL: "${{ inputs.adresse }}" }
       run: |
+        # Le dépôt des plugins Gradle est parfois indisponible quelques minutes : on réessaie ce
+        # téléchargement seul. Une vraie erreur de construction, elle, arrête tout de suite.
+        for essai in 1 2 3 4; do
+          ./gradlew help --no-daemon --console=plain -q && break
+          [ "$essai" = 4 ] && exit 1
+          sleep $((essai * 60))
+        done
         ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ inputs.processeurs }}
         cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE"
     - uses: actions/cache/save@v4
