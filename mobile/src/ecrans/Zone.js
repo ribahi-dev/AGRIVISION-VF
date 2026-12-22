@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 
-import { Bouton, Ecran, Erreur, Texte } from '../composants/base';
+import { Bouton, BoutonIcone, Ecran, Erreur, Texte } from '../composants/base';
 import Carte from '../composants/Carte';
+import { Entree, Verre } from '../composants/Verre';
 import { CASABLANCA, RAYON_ALERTE_KM } from '../config';
 import { useT } from '../i18n';
 import { maPosition } from '../services/position';
+import { vibrer } from '../services/vibration';
 import { modifierProfil } from '../store/session';
 import { couleurs, espace, rayon } from '../theme';
 
@@ -42,27 +44,32 @@ export default function Zone({ navigation }) {
     }));
     setCharge(false);
     if (resultat.error) setErreur(resultat.payload);
-    else navigation.goBack();
+    else {
+      vibrer.succes();
+      navigation.goBack();
+    }
   }
 
   return (
     <Ecran>
-      <View style={styles.ligne}>
-        <Texte style={styles.souple}>{t('consentement')}</Texte>
-        <Switch accessibilityLabel={t('consentement')} value={accord} onValueChange={setAccord}
-          trackColor={{ true: couleurs.principal, false: couleurs.bordure }} thumbColor="#FFFFFF" />
-      </View>
-      <Texte type="petit">{t('consentementAide')}</Texte>
+      <Verre style={styles.accord} teinte={accord ? couleurs.saine : undefined}>
+        <View style={styles.ligne}>
+          <Texte poids={500} style={styles.souple}>{t('consentement')}</Texte>
+          <Switch accessibilityLabel={t('consentement')} value={accord} onValueChange={setAccord}
+            trackColor={{ true: couleurs.violet, false: couleurs.reflet }} thumbColor="#FFFFFF" />
+        </View>
+        <Texte type="petit">{t('consentementAide')}</Texte>
+      </Verre>
       {accord && (
-        <>
-          <Texte>{t('zoneAide')}</Texte>
+        <Entree style={styles.groupe}>
+          <Texte type="petit">{t('zoneAide')}</Texte>
           <View style={styles.carte}>
             <Carte donnees={{ centre, marque: position, rayonKm: RAYON_ALERTE_KM, zoom: 10 }}
               onChoix={setPosition} />
+            <BoutonIcone icone="locate" libelle={t('maPosition')} onPress={localiser} style={styles.locate} />
           </View>
-          <Bouton variante="ligne" icone="locate" titre={t('maPosition')} onPress={localiser} />
           {!position && <Texte type="petit">{t('zoneManquante')}</Texte>}
-        </>
+        </Entree>
       )}
       <Erreur erreur={erreur} />
       <Bouton titre={t('enregistrer')} charge={charge} inactif={accord && !position}
@@ -74,5 +81,10 @@ export default function Zone({ navigation }) {
 const styles = StyleSheet.create({
   ligne: { flexDirection: 'row', alignItems: 'center', gap: espace.m },
   souple: { flex: 1 },
-  carte: { height: 320, borderRadius: rayon.m, overflow: 'hidden' },
+  accord: { gap: espace.s },
+  groupe: { gap: 12 },
+  carte: {
+    height: 380, borderRadius: rayon.m, overflow: 'hidden', borderWidth: 1, borderColor: couleurs.bordure,
+  },
+  locate: { position: 'absolute', bottom: 12, end: 12, backgroundColor: couleurs.verreOpaque },
 });

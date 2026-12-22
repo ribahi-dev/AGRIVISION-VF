@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 
-import { Champ, Choix, Message, Vide } from '../composants/base';
+import { Champ, Choix, Message, Texte, Vide } from '../composants/base';
 import LigneDiagnostic from '../composants/LigneDiagnostic';
+import Liste from '../composants/Liste';
 import { useT } from '../i18n';
 import { synchroniser } from '../store/historique';
-import { couleurs, espace } from '../theme';
+import { espace } from '../theme';
 
 const sansAccent = (texte) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -28,14 +29,13 @@ export default function Historique({ navigation }) {
   const actualiser = () => dispatch(synchroniser());
 
   return (
-    <FlatList
-      style={styles.fond} contentContainerStyle={styles.contenu}
-      data={visibles} keyExtractor={(d) => d.id} keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={chargement} onRefresh={actualiser} />}
+    <Liste onglet chargement={chargement} onActualiser={actualiser}
+      data={visibles} keyExtractor={(d) => d.id}
       ListHeaderComponent={
         <View style={styles.entete}>
+          <Texte type="titre">{t('historique')}</Texte>
           {erreur && <Message ton="doute">{t('historiqueLocal')}</Message>}
-          <Champ libelle={t('rechercher')} value={recherche} onChangeText={setRecherche} />
+          <Champ libelle={t('rechercher')} icone="search" value={recherche} onChangeText={setRecherche} />
           <Choix valeur={resultat} onChange={setResultat} options={[
             { valeur: null, titre: t('tous') },
             { valeur: 'malade', titre: t('filtreMalade') },
@@ -55,7 +55,5 @@ export default function Historique({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: couleurs.fond },
-  contenu: { padding: espace.m, gap: espace.s, width: '100%', maxWidth: 672, alignSelf: 'center' },
-  entete: { gap: espace.s },
+  entete: { gap: espace.m, marginBottom: espace.xs },
 });

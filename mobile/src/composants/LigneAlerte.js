@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
-import { couleurs, espace, rayon, styleStatut } from '../theme';
+import { couleurs, espace, styleStatut } from '../theme';
 import { Pastille, Texte } from './base';
+import { Verre } from './Verre';
 
 const EXPLICATIONS = {
   en_attente: 'alerteNonConfirmee', confirme: 'alerteConfirmee', rejete: 'alerteRejetee',
@@ -12,26 +13,36 @@ export default function LigneAlerte({ alerte, onPress }) {
   const t = useT();
   const langue = useLangue();
   const { foyer, lue } = alerte;
+  const modele = styleStatut[foyer.statut];
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.ligne, pressed && { opacity: 0.7 }]}>
+    <Verre onPress={onPress} style={styles.ligne} teinte={lue ? undefined : modele.couleur}>
       <View style={styles.entete}>
-        <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
-        {!lue && <Texte type="petit" style={styles.nouvelle}>{t('nonLue')}</Texte>}
+        <Pastille texte={t(`statut_${foyer.statut}`)} modele={modele} />
+        {!lue && (
+          <View style={styles.nouvelle}>
+            <View style={styles.point} />
+            <Texte type="petit" poids={600} style={{ color: couleurs.cyan }}>{t('nonLue')}</Texte>
+          </View>
+        )}
       </View>
-      <Texte style={{ fontWeight: lue ? '400' : '700' }}>
+      <Texte poids={600}>
         {t('alerteTitre', {
           maladie: foyer.maladie.nom, distance: formaterDistance(foyer.distance_m, langue),
         })}
       </Texte>
       <Texte type="petit">{t(EXPLICATIONS[foyer.statut])}</Texte>
-      <Texte type="petit">{formaterDate(alerte.date, langue)}</Texte>
-    </Pressable>
+      <Texte type="petit" style={styles.date}>{formaterDate(alerte.date, langue)}</Texte>
+    </Verre>
   );
 }
 
 const styles = StyleSheet.create({
-  ligne: { gap: espace.xs, padding: espace.m, backgroundColor: couleurs.carte, borderRadius: rayon.m },
-  entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  nouvelle: { color: couleurs.principal, fontWeight: '700' },
+  ligne: { gap: 6 },
+  entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  nouvelle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  point: {
+    width: 8, height: 8, borderRadius: 4, backgroundColor: couleurs.cyan,
+    boxShadow: `0 0 10px ${couleurs.cyan}`,
+  },
+  date: { fontSize: 13, marginTop: espace.xs / 2 },
 });

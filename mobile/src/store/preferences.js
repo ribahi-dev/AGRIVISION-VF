@@ -1,22 +1,30 @@
 // Réglages gardés sur le téléphone : langue et présentation déjà vue (F15).
 import { createSlice } from '@reduxjs/toolkit';
 
+import { definirServeur } from '../api/client';
+import { API_URL } from '../config';
 import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
 import { action } from './session';
 
-export const chargerPreferences = action('preferences/charger', async () => ({
-  langue: (await lireReglage('langue')) ?? 'fr',
-  presentationVue: (await lireReglage('presentationVue')) ?? false,
-}));
+export const chargerPreferences = action('preferences/charger', async () => {
+  const serveur = (await lireReglage('serveur')) ?? API_URL;
+  definirServeur(serveur);
+  return {
+    serveur,
+    langue: (await lireReglage('langue')) ?? 'fr',
+    presentationVue: (await lireReglage('presentationVue')) ?? false,
+  };
+});
 
 export const changerPreference = action('preferences/changer', async ({ cle, valeur }) => {
   await ecrireReglage(cle, valeur);
+  if (cle === 'serveur') definirServeur(valeur);
   return { [cle]: valeur };
 });
 
 const preferences = createSlice({
   name: 'preferences',
-  initialState: { pretes: false, langue: 'fr', presentationVue: false },
+  initialState: { pretes: false, langue: 'fr', presentationVue: false, serveur: API_URL },
   reducers: {},
   extraReducers: (b) => {
     b.addCase(chargerPreferences.fulfilled, (etat, { payload }) => {

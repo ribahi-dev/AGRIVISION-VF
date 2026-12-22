@@ -1,7 +1,8 @@
 export default {
   // Commun
   reessayer: 'Réessayer', annuler: 'Annuler', enregistrer: 'Enregistrer', continuer: 'Continuer',
-  ouvrirReglages: 'Ouvrir les réglages', supprimer: 'Supprimer', fermer: 'Fermer',
+  ouvrirReglages: 'Ouvrir les réglages', supprimer: 'Supprimer', fermer: 'Fermer', retour: 'Retour',
+  menuCompte: 'Compte',
   // Onglets et titres
   accueil: 'Accueil', scan: 'Scanner', historique: 'Historique', carte: 'Carte', profil: 'Profil',
   resultat: 'Résultat', fiche: 'Fiche maladie', signalement: 'Signaler un foyer',
@@ -12,16 +13,23 @@ export default {
   intro2: 'Lisez le résultat et les conseils pour agir.',
   intro3: 'Recevez une alerte quand un foyer apparaît à moins de 10 km.',
   avertissement: 'Le résultat est une aide. Il ne remplace pas l’avis d’un technicien agricole.',
-  commencer: 'Commencer',
+  commencer: 'Commencer', introTitre1: 'Scannez', introTitre2: 'Comprenez', introTitre3: 'Anticipez',
   // Connexion
   connexion: 'Connexion', inscription: 'Créer un compte', nom: 'Nom', email: 'Email',
   motDePasse: 'Mot de passe', motDePasseAide: '8 caractères ou plus', seConnecter: 'Se connecter',
   creerCompte: 'Créer mon compte', pasDeCompte: 'Pas encore de compte ?',
+  connexionAide: 'Heureux de vous revoir.', inscriptionAide: 'Gratuit, en moins d’une minute.',
+  afficherMotDePasse: 'Afficher le mot de passe', masquerMotDePasse: 'Masquer le mot de passe',
+  serveur: 'Serveur', serveurAide: 'Adresse du PC sur le Wi-Fi, ou nom de domaine.',
+  serveurInvalide: 'Adresse refusée. Sur Internet, elle doit utiliser HTTPS.',
+  serveurMuet: 'Aucun serveur AgriVision ne répond à cette adresse.', serveurOk: 'Serveur connecté.',
   dejaCompte: 'Déjà un compte ?', sessionExpiree: 'Votre session a expiré. Reconnectez-vous.',
   champObligatoire: 'Ce champ est obligatoire.', emailInvalide: 'Cet email n’est pas valide.',
   motDePasseCourt: 'Le mot de passe doit avoir 8 caractères ou plus.',
   // Accueil
   bonjour: 'Bonjour {nom}', scannerPlante: 'Scanner une plante',
+  scannerAide: 'Un premier avis en quelques secondes', explorerCarte: 'Explorer la carte',
+  zoneActive: 'Zone active', rayonZone: 'Rayon de 10 km', nouvelles: 'nouvelle(s)',
   derniersDiagnostics: 'Derniers diagnostics', alertesRecentes: 'Alertes récentes',
   toutVoir: 'Tout voir', aucunDiagnostic: 'Aucun diagnostic pour l’instant.',
   aucunDiagnosticAide: 'Photographiez une feuille pour commencer.',
@@ -33,9 +41,13 @@ export default {
   autoriserCamera: 'Autoriser la caméra', galerie: 'Choisir dans la galerie',
   prendrePhoto: 'Prendre la photo', cadrer: 'Cadrez une seule feuille, de près et bien éclairée.',
   analyser: 'Analyser', reprendre: 'Reprendre', analyseEnCours: 'Analyse de la photo…',
+  allumerFlash: 'Allumer la lampe', eteindreFlash: 'Éteindre la lampe', apercu: 'Votre photo',
+  apercuAide: 'La feuille doit être nette et bien visible.',
   // Résultat
   malade: 'Plante malade', saine: 'Aucune maladie détectée', incertain: 'Résultat incertain',
   en_attente_envoi: 'En attente d’envoi', refuse: 'Photo refusée',
+  avisProvisoire: 'Avis provisoire du téléphone. Le serveur le vérifiera au retour du réseau.',
+  confianceCourt: 'confiance',
   confiance: 'Confiance : {valeur} %',
   simulation: 'Résultat simulé : le modèle d’IA n’est pas encore installé. Ne pas en tenir compte.',
   incertainAide: 'Reprenez la photo : une seule feuille, nette, de près, en plein jour.',
@@ -56,6 +68,7 @@ export default {
   statut_en_attente: 'Non confirmé', statut_confirme: 'Confirmé', statut_rejete: 'Rejeté',
   toutesMaladies: 'Toutes les maladies', aucunFoyer: 'Aucun foyer actif dans un rayon de {rayon} km.',
   nombreFoyers: '{nombre} foyer(s) dans un rayon de {rayon} km', maPosition: 'Ma position',
+  autourDeVous: 'Foyers autour de vous',
   chercherIci: 'Chercher ici', aDistance: 'À {distance}', votreSignalement: 'Votre signalement',
   confirmer: 'Confirmer le foyer', rejeter: 'Rejeter', carteHorsLigne: 'La carte a besoin d’Internet.',
   // Signalement

@@ -1,8 +1,9 @@
 /* global describe, it, expect, beforeEach */
+import { diagnostiquerSurTelephone } from '../services/diagnosticLocal';
 import * as local from '../stockage/baseLocale';
 import { creerStore } from '../store';
 import { chargerAlertes, deciderFoyer, chargerFoyers, lireAlerte, nombreNonLues } from '../store/foyers';
-import { chargerHistorique, diagnostiquer, signaler, synchroniser } from '../store/historique';
+import { chargerHistorique, diagnostiquer, preparerHorsLigne, signaler, synchroniser } from '../store/historique';
 import { connecter, deconnecter, restaurerSession, supprimerCompte } from '../store/session';
 import { malade, session, simulerApi, utilisateur } from './outils';
 
@@ -75,6 +76,35 @@ describe('historique', () => {
     const { liste } = store.getState().historique;
     expect(liste).toHaveLength(1);
     expect(liste[0]).toMatchObject({ resultat: 'malade', image: payload.image });
+  });
+
+  it('donne un avis provisoire sans réseau, remplacé ensuite par celui du serveur', async () => {
+    const avis = { resultat: 'malade', confiance: 0.9, maladie: { id: 4 }, culture: 'Tomate' };
+    diagnostiquerSurTelephone.mockResolvedValueOnce(avis);
+    simulerApi({});
+    const { payload } = await store.dispatch(diagnostiquer('file:///a.jpg'));
+    expect(payload).toMatchObject({ resultat: 'en_attente', avis });
+    const envoye = { ...scan, id: payload.id, resultat: 'incertain' };
+    simulerApi({
+      'POST /scans': () => [201, envoye],
+      'GET /scans': () => [200, { results: [envoye], next: null }],
+    });
+    await store.dispatch(synchroniser());
+    const [final] = store.getState().historique.liste;
+    expect(final.resultat).toBe('incertain');
+    expect(final.avis).toBeUndefined();
+  });
+
+  it('copie les maladies et les fiches une seule fois par jour', async () => {
+    const demandes = simulerApi({
+      'GET /diseases': () => [200, [{ id: 4, nom: 'Mildiou' }]],
+      'GET /diseases/4': () => [200, { nom: 'Mildiou' }],
+    });
+    await store.dispatch(preparerHorsLigne());
+    await store.dispatch(preparerHorsLigne());
+    expect(demandes).toHaveLength(2);
+    expect(await local.lireReglage('fiche:4:fr')).toEqual({ nom: 'Mildiou' });
+    expect((await local.lireReglage('catalogue:fr')).maladies).toHaveLength(1);
   });
 
   it('n’essaie pas sans fin une photo refusée', async () => {

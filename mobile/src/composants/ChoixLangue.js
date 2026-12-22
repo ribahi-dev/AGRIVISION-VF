@@ -1,5 +1,5 @@
 import { reloadAppAsync } from 'expo';
-import { I18nManager, Platform } from 'react-native';
+import { I18nManager, Platform, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 
 import { useLangue } from '../i18n';
@@ -28,5 +28,5 @@ export default function ChoixLangue() {
     await dispatch(changerPreference({ cle: 'langue', valeur }));
     if (appliquerSens(valeur)) await reloadAppAsync();
   }
-  return <Choix options={LANGUES} valeur={langue} onChange={changer} />;
+  return <View><Choix options={LANGUES} valeur={langue} onChange={changer} /></View>;
 }

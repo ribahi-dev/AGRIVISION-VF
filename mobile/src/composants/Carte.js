@@ -12,15 +12,17 @@ import { useCarte } from './useCarte';
 const ORIGINE = 'https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/';
 
 /** Carte. donnees : { centre, zoom, marque, rayonKm, foyers }. */
-export default function Carte({ donnees, onFoyer, onChoix, onCentre }) {
+export default function Carte({ donnees, margeHaut = 0, onFoyer, onChoix, onCentre }) {
   const t = useT();
   const vue = useRef(null);
   const executer = useCallback(
     (texte) => vue.current?.injectJavaScript(`afficher(${texte}); true;`), []);
-  const { recevoir, enErreur } = useCarte({ donnees, executer, onFoyer, onChoix, onCentre });
+  const { recevoir, enErreur } = useCarte({
+    donnees: { ...donnees, margeHaut }, executer, onFoyer, onChoix, onCentre,
+  });
   return (
     <View style={styles.zone}>
-      <WebView
+      <WebView testID="carte"
         ref={vue} source={{ html: PAGE, baseUrl: ORIGINE }} originWhitelist={['*']}
         onMessage={(e) => recevoir(e.nativeEvent.data)}
         // Un lien touché dans la carte s'ouvre dans le navigateur, pas à la place de la carte.

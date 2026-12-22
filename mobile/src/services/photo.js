@@ -33,3 +33,19 @@ export function supprimerPhotos(uris) {
 export async function joindre(formulaire, uri) {
   formulaire.append('image', { uri, name: 'photo.jpg', type: 'image/jpeg' });
 }
+
+/** Carré central de la photo, réduit pour le modèle. Renvoie un JPEG en base64. */
+export async function reduireEnCarre(uri, taille) {
+  const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+  const cote = Math.min(width, height);
+  const operation = ImageManipulator.manipulate(uri).crop({
+    originX: Math.floor((width - cote) / 2), originY: Math.floor((height - cote) / 2),
+    width: cote, height: cote,
+  });
+  // Réduire en deux fois : en une seule, le téléphone sauterait des pixels et créerait du bruit.
+  if (cote > 2 * taille) operation.resize({ width: 2 * taille, height: 2 * taille });
+  operation.resize({ width: taille, height: taille });
+  const image = await operation.renderAsync();
+  const { base64 } = await image.saveAsync({ compress: 1, format: SaveFormat.JPEG, base64: true });
+  return base64;
+}

@@ -30,10 +30,16 @@ async function afficherResultat(diagnostic) {
 beforeEach(() => { local.toutEffacer(); navigation.navigate.mockClear(); });
 
 describe('écran Résultat', () => {
+  it('annonce clairement un avis donné sans réseau', async () => {
+    await afficherResultat({ ...malade, resultat: 'en_attente', maladie: null, avis: malade });
+    expect(screen.getByText(fr.avisProvisoire)).toBeTruthy();
+    expect(screen.getByText('Mildiou de la tomate')).toBeTruthy();
+  });
+
   it('plante malade : fiche et signalement proposés', async () => {
     await afficherResultat(malade);
     expect(screen.getByText('Mildiou de la tomate')).toBeTruthy();
-    expect(screen.getByText('Confiance : 93 %')).toBeTruthy();
+    expect(screen.getByLabelText('Confiance : 93 %')).toBeTruthy();
     await fireEvent.press(screen.getByText(fr.signalerFoyer));
     expect(navigation.navigate).toHaveBeenCalledWith('Signalement', { id: 'x' });
   });

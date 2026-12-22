@@ -3,6 +3,7 @@ import { createSlice } from '@reduxjs/toolkit';
 
 import { estTemporaire, lireErreur } from '../api/client';
 import * as api from '../api/routes';
+import { diagnostiquerSurTelephone } from '../services/diagnosticLocal';
 import { conserver } from '../services/photo';
 import { positionConnue } from '../services/position';
 import { nouvelIdentifiant } from '../services/uuid';
@@ -35,13 +36,36 @@ export const diagnostiquer = action('historique/diagnostiquer', async (uri, { ge
   try {
     return await envoyer(attente, utilisateur.id, getState().preferences.langue);
   } catch (e) {
-    // Sans réseau, la photo reste en attente et partira à la prochaine synchronisation.
     const erreur = lireErreur(e);
-    if (estTemporaire(erreur)) return attente;
+    if (estTemporaire(erreur)) {
+      // Sans réseau : le téléphone donne un avis provisoire (F14). La photo reste en attente
+      // et le serveur la vérifiera à la prochaine synchronisation.
+      const catalogue = await local.lireReglage(cleCatalogue(getState().preferences.langue));
+      const avis = await diagnostiquerSurTelephone(attente.image, catalogue?.maladies ?? []);
+      if (!avis) return attente;
+      const provisoire = { ...attente, avis };
+      await local.ecrireDiagnostic(utilisateur.id, provisoire);
+      return provisoire;
+    }
     const refuse = { ...attente, resultat: 'refuse', erreur: erreur.code };
     await local.ecrireDiagnostic(utilisateur.id, refuse);
     return refuse;
   }
+});
+
+const UN_JOUR = 24 * 3600 * 1000;
+
+/** Une fois par jour, copie les maladies et leurs fiches : tout reste lisible sans réseau. */
+export const preparerHorsLigne = action('historique/horsLigne', async (_, { getState }) => {
+  const { langue } = getState().preferences;
+  const ancien = await local.lireReglage(cleCatalogue(langue));
+  if (ancien && Date.now() - ancien.date < UN_JOUR) return;
+  const maladies = await api.listerMaladies(langue);
+  for (const { id } of maladies) {
+    await local.ecrireReglage(cleFiche(id, langue), await api.lireFiche(id, langue));
+  }
+  // En dernier : si le réseau coupe avant, on recommencera la prochaine fois.
+  await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), maladies });
 });
 
 export const signaler = action('historique/signaler', async (signalement, { getState }) => {
@@ -92,6 +116,7 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
 });
 
 export const cleFiche = (id, langue) => `fiche:${id}:${langue}`;
+export const cleCatalogue = (langue) => `catalogue:${langue}`;
 
 const vide = { liste: [], chargement: false, erreur: null, derniereSynchro: null };
 

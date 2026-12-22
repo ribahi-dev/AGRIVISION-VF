@@ -6,31 +6,63 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "android": {
       "package": "ma.agrivision.app",
       "adaptiveIcon": {
-        "backgroundColor": "#24563A",
+        "backgroundColor": "#0B0A18",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "versionCode": 1
     },
-    "ios": { "supportsTablet": true, "bundleIdentifier": "ma.agrivision.app" },
-    "web": { "favicon": "./assets/favicon.png" },
-    "extra": { "supportsRTL": true },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ma.agrivision.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "supportsRTL": true
+    },
     "plugins": [
+      "onnxruntime-react-native",
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "minSdkVersion": 29
+          }
+        }
+      ],
       "expo-sqlite",
       "expo-secure-store",
-      ["expo-camera", {
-        "cameraPermission": "AgriVision utilise la caméra pour photographier vos plantes.",
-        "recordAudioAndroid": false
-      }],
-      ["expo-image-picker", {
-        "photosPermission": "AgriVision lit la photo de plante que vous choisissez."
-      }],
-      ["expo-location", {
-        "locationWhenInUsePermission": "AgriVision utilise votre position pour placer un foyer ou votre zone d'alerte."
-      }]
-    ]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "AgriVision utilise la caméra pour photographier vos plantes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AgriVision lit la photo de plante que vous choisissez."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AgriVision utilise votre position pour placer un foyer ou votre zone d'alerte."
+        }
+      ]
+    ],
+    "backgroundColor": "#07070F"
   }
 }

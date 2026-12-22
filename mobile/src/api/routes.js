@@ -5,6 +5,10 @@ import { http } from './client';
 const contenu = (reponse) => reponse.data;
 const public_ = { sansJeton: true };
 
+/** Vrai si une API AgriVision répond à cette adresse. */
+export const testerServeur = (adresse) =>
+  http.get('/health', { ...public_, baseURL: adresse, timeout: 6000 }).then(({ data }) => data.etat === 'ok');
+
 export const inscrire = (formulaire) => http.post('/auth/register', formulaire, public_).then(contenu);
 export const connecter = (formulaire) => http.post('/auth/login', formulaire, public_).then(contenu);
 export const deconnecter = (refresh) => http.post('/auth/logout', { refresh });
