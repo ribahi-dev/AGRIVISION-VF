@@ -65,12 +65,18 @@ Mesuré sur 3 385 photos dont aucune feuille n'a servi à l'apprentissage.
 
 | Mesure | Résultat |
 | --- | --- |
-| Précision globale (objectif : 90 %) | 99,38 % |
-| Réponses « incertain » | 1,3 % |
-| Plantes malades classées saines | 1 sur 2 908 (et l'application répond alors « incertain ») |
-| Calcul d'une réponse sur processeur | 10 ms |
+| Précision globale (objectif : 90 %) | 99,20 % |
+| Réponses « incertain » | 4,6 % |
+| Bonnes réponses quand l'application répond | 99,88 % |
+| Plantes malades classées saines | 3 sur 2 908 (et l'application répond alors « incertain ») |
+| Feuilles d'autres plantes refusées (pomme, vigne, fraise, jamais vues) | 95,8 % |
+| Images sans plante refusées (160 : bruit, couleurs unies) | 100 % |
+| Calcul d'une réponse sur processeur | 8 ms |
 
 L'API et le programme d'entraînement donnent la même réponse sur 300 photos comparées.
+
+Un premier modèle, sans classe « Autre » et avec un seuil de 0,60, était un peu plus précis (99,38 %),
+mais il répondait à 44 % des feuilles d'autres plantes. Nous avons préféré un modèle plus prudent.
 
 **Attention :** ces photos sont prises en laboratoire, comme celles de l'apprentissage. Au champ, la
 précision sera plus faible, et nous ne l'avons pas encore mesurée.
