@@ -37,7 +37,7 @@ class Statistiques(APIView):
                 "SELECT resultat, COUNT(*) AS total FROM diagnostic"
                 " GROUP BY resultat ORDER BY resultat"
             ),
-            "maladies_par_mois": requetes.sql(requetes.MALADIES_PAR_MOIS + " LIMIT 60"),
+            "maladies_par_mois": requetes.sql(requetes.MALADIES_PAR_MOIS),
             "confiance_par_version": requetes.sql(requetes.CONFIANCE_PAR_VERSION),
             "foyers_par_statut": {s["_id"]: s["total"] for s in statuts},
             "foyers_par_semaine": requetes.foyers_par_semaine(depuis),
