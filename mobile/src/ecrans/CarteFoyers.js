@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -8,7 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { listerMaladies } from '../api/routes';
 import { Bouton, BoutonIcone, Choix, Erreur, Pastille, Texte } from '../composants/base';
 import Carte from '../composants/Carte';
-import { VerreFlou } from '../composants/Verre';
+import { Entree, VerreFlou } from '../composants/Verre';
 import { CASABLANCA } from '../config';
 import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
 import { maPosition } from '../services/position';
@@ -128,7 +127,7 @@ export default function CarteFoyers({ route }) {
         </VerreFlou>
         <Erreur erreur={erreurPosition ?? erreur} onReessayer={erreur && chercher} />
       </View>
-      <Animated.View key={foyer?.id ?? 'resume'} entering={SlideInDown.springify().damping(20)}
+      <Entree key={foyer?.id ?? 'resume'}
         pointerEvents="box-none" style={[styles.bas, { bottom: bottom + HAUTEUR_BARRE + espace.l }]}>
         <VerreFlou style={styles.panneau}>
           {foyer ? (
@@ -146,7 +145,7 @@ export default function CarteFoyers({ route }) {
             </View>
           )}
         </VerreFlou>
-      </Animated.View>
+      </Entree>
     </View>
   );
 }

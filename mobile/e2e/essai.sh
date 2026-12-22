@@ -25,4 +25,8 @@ adb shell cmd connectivity airplane-mode enable
 maestro test 2-sans-reseau.yaml
 adb shell cmd connectivity airplane-mode disable
 sleep 10
+# Dernier parcours avec les animations, comme sur la plupart des téléphones.
+for a in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global $a 1
+done
 maestro test 3-retour-reseau.yaml

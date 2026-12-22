@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withSpring,
+  Easing, useAnimatedStyle, useSharedValue, withRepeat, withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { useDispatch } from 'react-redux';
 import { Bouton, Message, Texte } from '../composants/base';
 import ChoixLangue from '../composants/ChoixLangue';
 import Fond, { Halo } from '../composants/Fond';
-import { VerreFlou } from '../composants/Verre';
+import { Entree, VerreFlou } from '../composants/Verre';
 import { useT } from '../i18n';
 import { changerPreference } from '../store/preferences';
 import { couleurs, espace, voile } from '../theme';
@@ -44,9 +44,7 @@ function Sphere({ icone, couleur }) {
       </Animated.View>
       <Animated.View style={monte}>
         <VerreFlou style={[styles.sphere, { boxShadow: `0 24px 70px ${voile(couleur, 0.5)}` }]}>
-          <Animated.View key={icone} entering={FadeIn.duration(350)} exiting={FadeOut.duration(150)}>
-            <Ionicons name={icone} size={62} color={couleurs.texte} />
-          </Animated.View>
+          <Entree key={icone}><Ionicons name={icone} size={62} color={couleurs.texte} /></Entree>
         </VerreFlou>
       </Animated.View>
     </View>
@@ -76,11 +74,11 @@ export default function Presentation() {
           <ChoixLangue />
         </View>
         <Sphere icone={icone} couleur={couleur} />
-        <Animated.View key={titre} entering={FadeInDown.duration(420)} style={styles.textes}>
+        <Entree key={titre} style={styles.textes}>
           <Texte type="geant">{t(titre)}</Texte>
           <Texte style={styles.explication}>{t(texte)}</Texte>
           {derniere && <Message ton="doute">{t('avertissement')}</Message>}
-        </Animated.View>
+        </Entree>
         <View style={styles.points}>{ETAPES.map((e, i) => <Point key={e.titre} actif={i === etape} />)}</View>
         <Bouton titre={t(derniere ? 'commencer' : 'continuer')} onPress={() => (derniere
           ? dispatch(changerPreference({ cle: 'presentationVue', valeur: true }))

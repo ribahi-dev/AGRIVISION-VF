@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Animated, {
-  Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
+  Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch } from 'react-redux';
@@ -36,7 +36,7 @@ function Viseur({ analyse }) {
       <View style={[styles.coin, styles.basDebut]} />
       <View style={[styles.coin, styles.basFin]} />
       {analyse && (
-        <Animated.View entering={FadeIn} style={[styles.balayage, trait]}>
+        <Animated.View style={[styles.balayage, trait]}>
           <LinearGradient colors={['transparent', voile(couleurs.cyan, 0.42)]} style={styles.souple} />
           <View style={styles.trait} />
         </Animated.View>

@@ -1,15 +1,17 @@
 // Les surfaces : carte en verre et zone tactile animée.
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
-  FadeInDown, useAnimatedStyle, useSharedValue, withSpring,
+  useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring,
 } from 'react-native-reanimated';
 
 import { vibrer } from '../services/vibration';
 import { couleurs, espace, rayon, voile } from '../theme';
 
 const PressableAnime = Animated.createAnimatedComponent(Pressable);
+const ENTREE = { damping: 20, stiffness: 140 };
 const RESSORT = { damping: 18, stiffness: 320, mass: 0.6 };
 
 /** Bouton de base : il s'enfonce légèrement sous le doigt et vibre. */
@@ -61,13 +63,17 @@ export function VerreFlou({ children, style, ...props }) {
 }
 
 /** Fait entrer un bloc en douceur. rang : décalage entre les blocs d'un même écran. */
-export function Entree({ rang = 0, children, style }) {
-  return (
-    <Animated.View style={style}
-      entering={FadeInDown.duration(420).delay(Math.min(rang, 8) * 60).springify().damping(20)}>
-      {children}
-    </Animated.View>
-  );
+export function Entree({ rang = 0, children, style, ...props }) {
+  // Certains téléphones coupent les animations : le bloc est alors visible tout de suite.
+  const sansAnimation = useReducedMotion();
+  const place = useSharedValue(sansAnimation ? 1 : 0);
+  useEffect(() => {
+    if (!sansAnimation) place.set(withDelay(Math.min(rang, 8) * 60, withSpring(1, ENTREE)));
+  }, [place, rang, sansAnimation]);
+  const anime = useAnimatedStyle(() => ({
+    opacity: Math.min(1, place.value), transform: [{ translateY: (1 - place.value) * 24 }],
+  }));
+  return <Animated.View style={[style, anime]} {...props}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

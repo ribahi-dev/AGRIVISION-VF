@@ -7,9 +7,14 @@ appId: ma.agrivision.app
 - extendedWaitUntil: { visible: "Mildiou de la tomate.*", timeout: 15000 }
 - extendedWaitUntil: { notVisible: "En attente d’envoi", timeout: 40000 }
 - takeScreenshot: 14-synchronise
+- tapOn: { text: "Mildiou de la tomate.*", index: 0 }
+- extendedWaitUntil: { visible: "Voir la fiche et les conseils", timeout: 20000 }
+- assertNotVisible: "Avis provisoire.*"
+- takeScreenshot: 15-resultat-anime
+- tapOn: "Retour"
 - tapOn: "Profil"
 - scrollUntilVisible: { element: "العربية" }
 - tapOn: "العربية"
 - extendedWaitUntil: { visible: "تسجيل الخروج", timeout: 60000 }
 - waitForAnimationToEnd
-- takeScreenshot: 15-arabe
+- takeScreenshot: 16-arabe
