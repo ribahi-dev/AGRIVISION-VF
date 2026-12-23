@@ -6,6 +6,8 @@ import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
 import { action, deconnecter, sessionExpiree, supprimerCompte } from './session';
 
 const DELAI_CONTROLE = 7 * 24 * 3600 * 1000;
+/** Date du prochain contrôle : dans une semaine. */
+export const prochainControle = (maintenant) => new Date(maintenant + DELAI_CONTROLE).toISOString();
 export const cleSuivis = (utilisateurId) => `suivis:${utilisateurId}`;
 
 export const chargerSuivis = action('suivis/charger', async (_, { getState }) =>
@@ -28,8 +30,7 @@ const suivis = createSlice({
   reducers: {
     noter: (etat, { payload: { id, champs, maintenant } }) => {
       const ancien = etat.plantes[id] ?? {
-        faites: [], total: 0, guerie: false,
-        controle: new Date(maintenant + DELAI_CONTROLE).toISOString(),
+        faites: [], total: 0, guerie: false, controle: prochainControle(maintenant),
       };
       etat.plantes[id] = { ...ancien, ...champs };
     },

@@ -44,10 +44,10 @@ class TestMeteo(TestApi):
         self.assertEqual(niveau((8, 12), (8, 12)), "faible")  # trop froid
 
     def test_reponse_et_cache(self):
-        premiere = self.demander(heures((12, 8), (13, 9), (20, 0), (21, 0), (22, 0)))
+        premiere = self.demander(heures((12, 8), (13, 9), (20, 0), (21, 0)))
         self.assertEqual(premiere.status_code, 200, premiere.content)
         meteo = premiere.json()
-        self.assertEqual((meteo["mildiou"], len(meteo["jours"])), ("eleve", 4))  # sans hier
+        self.assertEqual((meteo["mildiou"], len(meteo["jours"])), ("eleve", 3))  # sans hier
         self.assertEqual(meteo["jours"][0], {
             "date": timezone.localdate().isoformat(), "min": 13, "max": 15, "pluie_mm": 1.0,
             "heures_humides": 9, "favorable": True})

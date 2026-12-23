@@ -39,6 +39,20 @@ réponse arrive souvent en moins de 10 secondes, et en moins d'une minute si le 
 Regardez toujours la *certitude* et les *autres possibilités* : cette IA peut se tromper.
 Si le bouton n'apparaît pas, le diagnostic complet n'est pas activé sur votre serveur.
 
+**Suivre la plante.** Sous un résultat *Plante malade*, le *plan d'action* liste les gestes à faire.
+Cochez une étape : le suivi commence, et l'application propose un contrôle 7 jours plus tard. Ce jour-là,
+reprenez une photo, puis touchez *La plante va mieux* ou *Pas mieux : revoir dans 7 jours*. Les plantes
+suivies s'affichent sur l'accueil. *Partager les conseils* les envoie par WhatsApp ou un autre moyen.
+
+**Prévoir le mildiou.** Quand votre zone d'alerte est choisie, l'accueil peut montrer le risque de mildiou
+des trois prochains jours. Touchez *Accepter et activer* : votre zone, arrondie à 10 km environ, est
+envoyée au service météo Open-Meteo.
+
+**Lire la carte.** Le panneau du bas donne le niveau de risque, le nombre de foyers confirmés et à
+vérifier, la distance du plus proche et un conseil. Touchez un foyer pour voir les signes à surveiller.
+La flèche réduit le panneau. *Risque faible* veut dire qu'aucun foyer proche n'est signalé, pas que tout
+va bien : continuez à surveiller vos plants.
+
 **Écouter les conseils.** Dans une fiche ou un diagnostic complet, touchez *Écouter les conseils*. Le
 téléphone lit le texte dans la langue de l'application. S'il n'a pas de voix arabe, ajoutez-la dans ses
 réglages. Sur iPhone, vérifiez aussi que le mode silencieux est coupé.

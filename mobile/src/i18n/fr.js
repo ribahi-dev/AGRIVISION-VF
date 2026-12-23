@@ -43,7 +43,7 @@ export default {
   meteo_moyen: 'Une journée humide est prévue. Aérez les cultures et évitez de mouiller le feuillage.',
   meteo_eleve: 'Deux jours humides et doux de suite : temps idéal pour le mildiou. Contrôlez tomates et pommes de terre chaque jour.',
   meteoPluie: 'pluie {mm} mm', meteoHumide: '{heures} h humides',
-  meteoNote: 'Estimation d’après les critères de Smith. Données : Open-Meteo.',
+  meteoNote: 'Estimation d’après les critères de Hutton. Données : Open-Meteo.',
   meteoErreur: 'La météo n’est pas disponible pour le moment.',
   aujourdhui: 'Aujourd’hui', demain: 'Demain', apresDemain: 'Après-dem.',
   // Scan
@@ -82,7 +82,7 @@ export default {
   // Suivi après le diagnostic
   planTitre: 'Votre plan d’action', planAide: 'Cochez une étape pour commencer le suivi de cette plante.',
   controlePrevu: 'Contrôle prévu le {date}', controleMaintenant: 'C’est le moment de vérifier cette plante.',
-  controler: 'Reprendre une photo', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
+  controler: 'Reprendre une photo', pasMieux: 'Pas mieux : revoir dans 7 jours', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
   planGuerie: 'Bravo, cette plante va mieux ! Continuez à la surveiller.',
   plantesASuivre: 'Plantes à suivre', etapesFaites: '{faites} étape(s) sur {total}',
   // Fiche

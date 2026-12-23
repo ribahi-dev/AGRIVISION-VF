@@ -42,6 +42,7 @@ export default function Resultat({ route, navigation }) {
   const relais = d.resultat === 'incertain' && d.complet_disponible;
   const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
   const autrePhoto = () => navigation.navigate('Onglets', { screen: 'Scan' });
+  const signaler = () => navigation.navigate('Signalement', { id: d.id });
   return (
     <Ecran teinte={modele.couleur}>
       <Entree>
@@ -84,7 +85,7 @@ export default function Resultat({ route, navigation }) {
       )}
 
       {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
-        <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} />
+        <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} onSignaler={signaler} />
       )}
 
       <Entree rang={2} style={styles.actions}>
@@ -98,7 +99,7 @@ export default function Resultat({ route, navigation }) {
         )}
         {d.resultat === 'malade' && (
           <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')}
-            onPress={() => navigation.navigate('Signalement', { id: d.id })} />
+            onPress={signaler} />
         )}
         {d.resultat !== 'en_attente' && (
           <Bouton variante={aReprendre ? 'plein' : 'ligne'} icone="scan" titre={t('autrePhoto')}

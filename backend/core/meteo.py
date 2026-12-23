@@ -27,7 +27,7 @@ def _telecharger(latitude, longitude):
         "latitude": latitude, "longitude": longitude,
         "hourly": "temperature_2m,relative_humidity_2m,precipitation",
         # Hier compte aussi : il peut être le premier des deux jours favorables.
-        "past_days": 1, "forecast_days": 4, "timezone": settings.TIME_ZONE,
+        "past_days": 1, "forecast_days": 3, "timezone": settings.TIME_ZONE,
     })
     with urllib.request.urlopen(adresse, timeout=settings.METEO_DELAI) as reponse:
         return json.load(reponse)["hourly"]

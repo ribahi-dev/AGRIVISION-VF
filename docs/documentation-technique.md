@@ -82,7 +82,7 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | `GET, POST /reports` | Connecté | Foyers proches ; nouveau signalement |
 | `PATCH /reports/{id}` | Technicien | Confirmer ou rejeter |
 | `GET /alerts`, `PATCH /alerts/{id}` | Propriétaire | Alertes ; marquer comme lue |
-| `GET /weather` | Connecté | Météo de la zone sur 4 jours et risque de mildiou |
+| `GET /weather` | Connecté | Météo de la zone sur 3 jours et risque de mildiou |
 | `GET /users`, `PATCH /users/{id}` | Administrateur | Comptes et rôles |
 | `GET /stats` | Administrateur | Statistiques |
 
