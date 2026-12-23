@@ -95,6 +95,17 @@ TENTATIVES_CONNEXION_MAX = 5
 TENTATIVES_CONNEXION_SECONDES = 15 * 60
 TAILLE_IMAGE_MAX = 5 * 1024 * 1024
 
+# ── Diagnostic complet par une IA en ligne (facultatif) ──────────────────────
+GEMINI_CLE = env("GEMINI_CLE", "")
+# Essayés dans l'ordre : le suivant prend le relais si le premier est saturé. Le dernier est moins
+# précis, mais presque toujours disponible avec l'offre gratuite.
+GEMINI_MODELES = (
+    env("GEMINI_MODELES") or "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
+EXPERT_DELAI = 50  # secondes au total : moins que les 60 s de gunicorn
+EXPERT_RESERVE = 20  # secondes gardées pour le dernier modèle, le plus disponible
+EXPERT_PAUSE = 2  # secondes avant un second tour
+EXPERT_MAX_PAR_JOUR = 20  # par utilisateur, pour protéger le quota gratuit
+
 MEDIA_ROOT = BASE_DIR / "media"
 MODELE_DIR = Path(env("MODELE_DIR", BASE_DIR / "modele"))
 

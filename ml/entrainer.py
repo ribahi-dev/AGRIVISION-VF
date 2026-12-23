@@ -1,6 +1,6 @@
 """Entraîne le modèle de diagnostic et l'exporte en ONNX.
 
-    python ml/entrainer.py --donnees CHEMIN/PlantVillage-Dataset/raw/color
+    python ml/entrainer.py --donnees CHEMIN/PlantVillage-Dataset/raw/color --olivier CHEMIN/olivier
 
 Étapes : liste des images, séparation 70/15/15 par feuille, apprentissage par transfert
 (MobileNetV3), choix du seuil sur la validation, mesure sur le test, export.
@@ -18,22 +18,25 @@ from pathlib import Path
 import numpy as np
 import timm
 import torch
-from PIL import Image
+from PIL import Image, ImageFilter
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms as T
+
+import photos_olivier
 
 CULTURES = ("Tomato", "Potato", "Pepper")
 # Photos d'autres plantes : le modèle apprend à répondre « je ne connais pas ».
 AUTRE = "Autre"
 ESPECES_DE_TEST = ("Apple", "Grape", "Strawberry")  # jamais montrées pendant l'apprentissage
 AUTRES_PAR_CLASSE = 150
+PART_SUR_PAPIER = 0.3  # photos PlantVillage dont on change le fond pendant l'apprentissage
 TAILLE = 224
 MOYENNE, ECART_TYPE = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 # Poids appris sur ImageNet, publiés par les auteurs de timm.
 POIDS = ("https://github.com/huggingface/pytorch-image-models/releases/download/"
          "v0.1-weights/mobilenetv3_large_100_ra-f55367f5.pth")
-SEUIL_MINIMUM = 0.8
+SEUIL_MINIMUM = 0.85
 PRECISION_VOULUE = 0.99
 
 
@@ -52,8 +55,19 @@ def identifiant_feuille(fichier, feuilles):
     return f"{classe}:::{fichier.stem}"
 
 
-def separer(dossier, graine=2027):
-    """Répartit les feuilles de chaque classe : 70 % apprentissage, 15 % validation, 15 % test."""
+def repartir(groupes, numero, graine, parties):
+    """Répartit les groupes d'une classe : 70 % apprentissage, 15 % validation, 15 % test."""
+    cles = sorted(groupes)
+    random.Random(graine + numero).shuffle(cles)
+    total, compte = sum(map(len, groupes.values())), 0
+    for cle in cles:
+        part = compte / total
+        nom = "train" if part < 0.70 else "val" if part < 0.85 else "test"
+        parties[nom] += [(f, numero) for f in groupes[cle]]
+        compte += len(groupes[cle])
+
+
+def separer(dossier, olivier, graine=2027):
     carte = dossier.parent.parent / "leaf-map.json"
     feuilles = json.loads(carte.read_text()) if carte.exists() else {}
     classes = sorted(d.name for d in dossier.iterdir() if d.name.startswith(CULTURES))
@@ -63,16 +77,13 @@ def separer(dossier, graine=2027):
         for fichier in sorted((dossier / classe).iterdir()):
             if fichier.suffix.lower() in (".jpg", ".jpeg", ".png"):
                 groupes[identifiant_feuille(fichier, feuilles)].append(fichier)
-        cles = sorted(groupes)
-        random.Random(graine + numero).shuffle(cles)
-        total = sum(map(len, groupes.values()))
-        compte = 0
-        for cle in cles:
-            part = compte / total
-            nom = "train" if part < 0.70 else "val" if part < 0.85 else "test"
-            parties[nom] += [(f, numero) for f in groupes[cle]]
-            compte += len(groupes[cle])
+        repartir(groupes, numero, graine, parties)
+    par_classe, sur_bois = photos_olivier.lister(olivier)
+    for classe, groupes in par_classe.items():
+        repartir(groupes, len(classes), graine, parties)
+        classes.append(classe)
     ajouter_autres(dossier, parties, len(classes), graine)
+    parties["bois"] = [(f, classes.index(classe)) for f, classe in sur_bois]
     return [*classes, AUTRE], parties
 
 
@@ -94,16 +105,59 @@ def ajouter_autres(dossier, parties, numero, graine):
             parties["val"] += images[coupure:]
 
 
+def feuille_detouree(fichier):
+    """PlantVillage fournit chaque feuille sur fond noir, dans raw/segmented."""
+    return (fichier.parents[2] / "segmented" / fichier.parent.name
+            / f"{fichier.stem}_final_masked.jpg")
+
+
+def poser_sur_papier(fichier, hasard, etirer=False):
+    """Pose une feuille PlantVillage sur un papier clair, comme les photos d'olivier.
+
+    Sinon, le modèle apprendrait « fond blanc = olivier » au lieu de regarder la feuille.
+    etirer : rend la feuille étroite, pour qu'une forme allongée ne suffise pas non plus.
+    """
+    feuille = Image.open(feuille_detouree(fichier)).convert("RGB")
+    masque = Image.fromarray((np.asarray(feuille).max(2) > 25).astype(np.uint8) * 255)
+    masque = masque.filter(ImageFilter.MedianFilter(5))
+    largeur = hasard.uniform(0.3, 1) if etirer else 1
+    taille = hasard.uniform(0.5, 1) * 256
+    dimensions = (max(8, int(taille * largeur)), int(taille))
+    angle = hasard.uniform(0, 360)
+    feuille, masque = (im.resize(dimensions).rotate(angle, expand=True) for im in (feuille, masque))
+    # Papier : une teinte claire, un dégradé de lumière et un peu de grain.
+    x, y = np.meshgrid(np.linspace(-1, 1, 256), np.linspace(-1, 1, 256))
+    lumiere = hasard.uniform(165, 235) + hasard.uniform(-25, 25) * x + hasard.uniform(-25, 25) * y
+    grain = np.random.default_rng(hasard.randrange(2**32)).normal(0, 2, (256, 256))
+    teinte = [hasard.uniform(-10, 10) for _ in range(3)]
+    papier = np.stack([lumiere + grain + t for t in teinte], axis=2)
+    papier = Image.fromarray(papier.clip(0, 255).astype(np.uint8))
+    coin = ((256 - feuille.width) // 2, (256 - feuille.height) // 2)
+    ombre = masque.filter(ImageFilter.GaussianBlur(6)).point(lambda v: v * 0.35)
+    papier.paste((60, 60, 70), (coin[0] + 5, coin[1] + 6), ombre)
+    papier.paste(feuille, coin, masque)
+    return papier
+
+
 class Feuilles(Dataset):
-    def __init__(self, images, transformation):
+    """papier : part des photos PlantVillage posées sur un papier clair."""
+
+    def __init__(self, images, transformation, papier=0.0, autre=None):
         self.images, self.transformation = images, transformation
+        self.papier, self.autre = papier, autre
 
     def __len__(self):
         return len(self.images)
 
     def __getitem__(self, i):
         fichier, classe = self.images[i]
-        return self.transformation(Image.open(fichier).convert("RGB")), classe
+        # Au test (papier = 1), la même photo donne toujours la même image.
+        hasard = random.Random(i) if self.papier == 1 else random
+        if self.papier and hasard.random() < self.papier and feuille_detouree(fichier).exists():
+            image = poser_sur_papier(fichier, hasard, etirer=classe == self.autre)
+        else:
+            image = Image.open(fichier).convert("RGB")
+        return self.transformation(image), classe
 
 
 NORMALISER = [T.ToTensor(), T.Normalize(MOYENNE, ECART_TYPE)]
@@ -135,8 +189,8 @@ def entrainer(modele, images, nombre_classes, epoques, appareil, workers):
     poids = torch.tensor([(len(images) / (nombre_classes * effectifs[c])) ** 0.5
                           for c in range(nombre_classes)], device=appareil)
     erreur = nn.CrossEntropyLoss(weight=poids, label_smoothing=0.05)
-    lots = DataLoader(Feuilles(images, APPRENTISSAGE), batch_size=48, shuffle=True,
-                      num_workers=workers, drop_last=True)
+    donnees = Feuilles(images, APPRENTISSAGE, PART_SUR_PAPIER, autre=nombre_classes - 1)
+    lots = DataLoader(donnees, batch_size=48, shuffle=True, num_workers=workers, drop_last=True)
     optimiseur = torch.optim.AdamW(modele.parameters(), lr=1e-3, weight_decay=0.02)
     rythme = torch.optim.lr_scheduler.OneCycleLR(optimiseur, 1e-3, total_steps=epoques * len(lots))
     for epoque in range(epoques):
@@ -155,16 +209,16 @@ def entrainer(modele, images, nombre_classes, epoques, appareil, workers):
 
 
 @torch.no_grad()
-def probabilites(modele, images, appareil, workers):
+def probabilites(modele, images, appareil, workers, papier=0, autre=None):
     modele.eval()
-    lots = DataLoader(Feuilles(images, EVALUATION), batch_size=64, num_workers=workers)
+    lots = DataLoader(Feuilles(images, EVALUATION, papier, autre), batch_size=64, num_workers=workers)
     sorties = [modele(x.to(appareil)).softmax(1).cpu() for x, _ in lots]
     return torch.cat(sorties).numpy(), np.array([classe for _, classe in images])
 
 
 # ── Évaluation ───────────────────────────────────────────────────────────────
 def choisir_seuil(p, y):
-    """Plus petit seuil (0,80 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
+    """Plus petit seuil (0,85 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
     confiance, juste = p.max(1), p.argmax(1) == y
     for seuil in np.arange(SEUIL_MINIMUM, 0.96, 0.01):
         if juste[confiance >= seuil].mean() >= PRECISION_VOULUE:
@@ -172,7 +226,7 @@ def choisir_seuil(p, y):
     return round(float(seuil), 2)
 
 
-def rapport(classes, effectifs, epoques, p, y, p_autres, seuil, duree_ms):
+def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
     n, prediction = len(classes), p.argmax(1)
     matrice = np.zeros((n, n), dtype=int)
     np.add.at(matrice, (y, prediction), 1)
@@ -181,10 +235,19 @@ def rapport(classes, effectifs, epoques, p, y, p_autres, seuil, duree_ms):
     malades = ~saines[y]
     manquees = malades & saines[prediction]
     precision = float((prediction == y).mean())
-    refusees = (p_autres.argmax(1) == n - 1) | (p_autres.max(1) < seuil)
+    olivier = np.array([c.startswith("Olive") for c in classes])
+
+    def refusees(q):
+        return 100 * ((q.argmax(1) == n - 1) | (q.max(1) < seuil)).mean()
+
+    def justes(q, vraies):
+        q_accepte = q.max(1) >= seuil
+        return (f"{100 * (q.argmax(1) == vraies)[q_accepte].mean():.1f} % "
+                f"({100 * q_accepte.mean():.0f} % acceptées)")
+
     lignes = [
         "# Évaluation du modèle", "",
-        f"Entraîné le {date.today():%d/%m/%Y} sur PlantVillage : "
+        f"Entraîné le {date.today():%d/%m/%Y} sur PlantVillage et sur les photos d'olivier d'Uğuz : "
         + ", ".join(f"{v} images ({k})" for k, v in effectifs.items())
         + f". {epoques} époques.", "",
         "| Mesure sur le jeu de test | Valeur |", "| --- | --- |",
@@ -194,10 +257,14 @@ def rapport(classes, effectifs, epoques, p, y, p_autres, seuil, duree_ms):
         f"| Précision des réponses acceptées | {100 * (prediction == y)[accepte].mean():.2f} % |",
         f"| Plantes malades classées saines | {int(manquees.sum())} sur {int(malades.sum())} |",
         f"| ... dont au-dessus du seuil | {int((manquees & accepte).sum())} |",
+        f"| Précision sur les trois classes d'olivier | {100 * (prediction == y)[olivier[y]].mean():.2f} % |",
         (f"| Autres plantes refusées (espèces jamais vues : {', '.join(ESPECES_DE_TEST)}) "
-         f"| {100 * refusees.mean():.1f} % |"),
+         f"| {refusees(fonds['autres']):.1f} % |"),
+        f"| Les mêmes, posées sur un papier clair | {refusees(fonds['autres_papier']):.1f} % |",
+        f"| Tomate, pomme de terre, poivron sur papier clair | {justes(*fonds['test_papier'])} |",
+        f"| Olivier sur table en bois, fond jamais appris | {justes(*fonds['bois'])} |",
         f"| Temps d'inférence ONNX sur processeur (médiane) | {duree_ms:.0f} ms |", "",
-        "Les images de PlantVillage sont prises en laboratoire, sur fond uni. **La précision sur de",
+        "Toutes les images sont prises sur fond uni, une feuille à la fois. **La précision sur de",
         "vraies photos de champ sera plus faible** : elle reste à mesurer avec les photos du groupe.",
         "", "## Résultats par classe", "",
         "| Classe | Précision | Rappel | F1 | Images |", "| --- | --- | --- | --- | --- |",
@@ -244,6 +311,7 @@ def verifier_onnx(modele, chemin, images):
 def main():
     options = argparse.ArgumentParser(description=re.split("\n", __doc__)[0])
     options.add_argument("--donnees", type=Path, required=True)
+    options.add_argument("--olivier", type=Path, required=True)
     options.add_argument("--sortie", type=Path, default=Path(__file__).parent / "modele")
     options.add_argument("--epoques", type=int, default=5)
     options.add_argument("--workers", type=int, default=2)
@@ -251,7 +319,7 @@ def main():
     torch.manual_seed(2027)
     appareil = "cuda" if torch.cuda.is_available() else "cpu"
 
-    classes, parties = separer(o.donnees)
+    classes, parties = separer(o.donnees, o.olivier)
     effectifs = {nom: len(images) for nom, images in parties.items()}
     print(f"{len(classes)} classes, {effectifs}, calcul sur {appareil}", flush=True)
 
@@ -259,12 +327,20 @@ def main():
     entrainer(modele, parties["train"], len(classes), o.epoques, appareil, o.workers)
     seuil = choisir_seuil(*probabilites(modele, parties["val"], appareil, o.workers))
     p, y = probabilites(modele, parties["test"], appareil, o.workers)
-    p_autres, _ = probabilites(modele, parties["autres"], appareil, o.workers)
+    # Le modèle regarde-t-il la feuille ou le fond ? On remesure avec un autre fond.
+    autre = len(classes) - 1
+    plantvillage = [(f, c) for f, c in parties["test"] if not classes[c].startswith("Olive")]
+    fonds = {
+        "autres": probabilites(modele, parties["autres"], appareil, o.workers)[0],
+        "autres_papier": probabilites(modele, parties["autres"], appareil, o.workers, 1, autre)[0],
+        "test_papier": probabilites(modele, plantvillage, appareil, o.workers, 1),
+        "bois": probabilites(modele, parties["bois"], appareil, o.workers),
+    }
 
     o.sortie.mkdir(parents=True, exist_ok=True)
     exporter(modele, o.sortie / "modele.onnx")
     duree = verifier_onnx(modele, o.sortie / "modele.onnx", parties["test"])
-    precision, texte = rapport(classes, effectifs, o.epoques, p, y, p_autres, seuil, duree)
+    precision, texte = rapport(classes, effectifs, o.epoques, p, y, fonds, seuil, duree)
     (o.sortie / "rapport.md").write_text(texte, encoding="utf-8")
     infos = {
         "version": f"mobilenetv3-{date.today():%Y%m%d}", "classes": classes, "taille": TAILLE,

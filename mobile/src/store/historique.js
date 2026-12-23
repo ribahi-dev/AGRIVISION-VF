@@ -1,6 +1,7 @@
 // Diagnostics : envoi, attente hors ligne et synchronisation (F3, F4, F6, F7).
 import { createSlice } from '@reduxjs/toolkit';
 
+import infos from '../../../ml/modele/modele.json';
 import { estTemporaire, lireErreur } from '../api/client';
 import * as api from '../api/routes';
 import { diagnostiquerSurTelephone } from '../services/diagnosticLocal';
@@ -55,23 +56,44 @@ export const diagnostiquer = action('historique/diagnostiquer', async (uri, { ge
 
 const UN_JOUR = 24 * 3600 * 1000;
 
-/** Une fois par jour, copie les maladies et leurs fiches : tout reste lisible sans réseau. */
+/** Une fois par jour, copie les maladies et leurs fiches : tout reste lisible sans réseau.
+ *  On recommence aussi quand l'application reçoit un nouveau modèle, qui connaît d'autres maladies. */
 export const preparerHorsLigne = action('historique/horsLigne', async (_, { getState }) => {
   const { langue } = getState().preferences;
   const ancien = await local.lireReglage(cleCatalogue(langue));
-  if (ancien && Date.now() - ancien.date < UN_JOUR) return ancien.maladies;
+  const recent = ancien?.modele === infos.version && Date.now() - ancien.date < UN_JOUR;
+  if (recent) return ancien.maladies;
   try {
     const maladies = await api.listerMaladies(langue);
     for (const { id } of maladies) {
       await local.ecrireReglage(cleFiche(id, langue), await api.lireFiche(id, langue));
     }
     // En dernier : si le réseau coupe avant, on recommencera la prochaine fois.
-    await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), maladies });
+    await local.ecrireReglage(cleCatalogue(langue), { date: Date.now(), modele: infos.version, maladies });
     return maladies;
   } catch (e) {
     if (ancien) return ancien.maladies; // sans réseau, l'ancienne copie convient
     throw e;
   }
+});
+
+/**
+ * Diagnostic complet : lu sur le téléphone s'il existe déjà, sinon demandé au serveur.
+ * dejaVu : ne rien demander au serveur, car l'utilisateur n'a pas encore donné son accord.
+ */
+export const diagnostiquerComplet = action('historique/complet', async ({ id, dejaVu }, { getState }) => {
+  const { langue } = getState().preferences;
+  const enregistre = await local.lireReglage(cleComplet(id, langue));
+  if (enregistre || dejaVu) return enregistre;
+  const complet = await api.demanderComplet(id, langue);
+  await local.ecrireReglage(cleComplet(id, langue), complet);
+  const diagnostic = getState().historique.liste.find((d) => d.id === id);
+  if (diagnostic && complet.est_une_plante) {
+    await local.ecrireDiagnostic(idUtilisateur(getState), {
+      ...diagnostic, complet: { plante: complet.plante, probleme: complet.probleme },
+    });
+  }
+  return complet;
 });
 
 export const signaler = action('historique/signaler', async (signalement, { getState }) => {
@@ -111,7 +133,7 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
   }
   const images = Object.fromEntries(locaux.map((d) => [d.id, d.image]));
   for (let page = 1, suite = true; suite; page += 1) {
-    const { results, next } = await api.listerDiagnostics(page);
+    const { results, next } = await api.listerDiagnostics(page, langue);
     for (const d of results) {
       await local.ecrireDiagnostic(utilisateurId, { ...d, image: images[d.id] });
     }
@@ -122,6 +144,7 @@ export const synchroniser = action('historique/synchroniser', async (_, { getSta
 });
 
 export const cleFiche = (id, langue) => `fiche:${id}:${langue}`;
+export const cleComplet = (id, langue) => `complet:${id}:${langue}`;
 export const cleCatalogue = (langue) => `catalogue:${langue}`;
 
 // noms : { identifiant: nom de la maladie dans la langue affichée }
@@ -135,6 +158,12 @@ const historique = createSlice({
     b.addCase(chargerHistorique.fulfilled, (etat, { payload }) => { etat.liste = payload; });
     b.addCase(diagnostiquer.fulfilled, (etat, { payload }) => {
       etat.liste = [payload, ...etat.liste.filter((d) => d.id !== payload.id)];
+    });
+    b.addCase(diagnostiquerComplet.fulfilled, (etat, { payload, meta }) => {
+      const diagnostic = etat.liste.find((d) => d.id === meta.arg.id);
+      if (diagnostic && payload?.est_une_plante) {
+        diagnostic.complet = { plante: payload.plante, probleme: payload.probleme };
+      }
     });
     b.addCase(preparerHorsLigne.fulfilled, (etat, { payload }) => {
       etat.noms = Object.fromEntries(payload.map((m) => [m.id, m.nom]));

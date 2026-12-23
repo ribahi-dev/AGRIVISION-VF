@@ -81,6 +81,11 @@ export async function ecrireReglage(cle, valeur) {
 
 export async function effacerUtilisateur(utilisateurId) {
   const db = await base();
+  await db.runAsync(
+    `DELETE FROM reglage WHERE cle IN (
+      SELECT 'complet:' || id || ':' || langue FROM diagnostic, (SELECT 'fr' AS langue UNION SELECT 'ar')
+      WHERE utilisateur_id = ?)`, utilisateurId,
+  );
   await db.runAsync('DELETE FROM diagnostic WHERE utilisateur_id = ?', utilisateurId);
   await db.runAsync('DELETE FROM signalement_attente WHERE utilisateur_id = ?', utilisateurId);
 }

@@ -30,7 +30,7 @@ export default function Historique({ navigation }) {
   const [recherche, setRecherche] = useState('');
   const { nomMaladie, nomCulture } = useNoms();
   const visibles = useMemo(
-    () => filtrer(liste, resultat, recherche, (d) => `${nomMaladie(d.maladie) ?? ''} ${nomCulture(d.culture) ?? ''}`),
+    () => filtrer(liste, resultat, recherche, (d) => `${nomMaladie(d.maladie) ?? ''} ${nomCulture(d.culture) ?? ''} ${d.complet?.plante ?? ''} ${d.complet?.probleme ?? ''}`),
     [liste, resultat, recherche, nomMaladie, nomCulture]);
   const actualiser = () => dispatch(synchroniser());
 

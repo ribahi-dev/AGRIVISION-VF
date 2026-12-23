@@ -40,6 +40,9 @@ Un fichier `X.web.js` remplace `X.js` dans le navigateur, pour l'aperçu seuleme
    `synchroniser()` renverra la photo au retour sur l'accueil.
 6. `Resultat.js` lit le diagnostic dans Redux et affiche le bon message.
 
+7. Si notre modèle ne connaît pas la plante, `DiagnosticComplet.js` demande l'accord, puis le diagnostic
+   de l'IA en ligne. La réponse est gardée dans SQLite : elle reste lisible sans réseau.
+
 **Question.** Pourquoi enregistrer avant d'envoyer, et pas après ?
 
 ## 4. Une action Redux

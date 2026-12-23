@@ -9,7 +9,7 @@ export default {
   alertes: 'Alertes', statistiques: 'Statistiques', comptes: 'Comptes', zone: 'Zone d’alerte',
   // Présentation
   slogan: 'Photographiez une feuille, obtenez un premier avis.',
-  intro1: 'Prenez en photo une feuille de tomate, de pomme de terre ou de poivron.',
+  intro1: 'Prenez en photo une plante : tomate, olivier, rosier, menthe…',
   intro2: 'Lisez le résultat et les conseils pour agir.',
   intro3: 'Recevez une alerte quand un foyer apparaît à moins de 10 km.',
   avertissement: 'Le résultat est une aide. Il ne remplace pas l’avis d’un technicien agricole.',
@@ -58,6 +58,16 @@ export default {
   signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
   introuvable: 'Cet élément n’est plus disponible.',
   culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
+  culture_Olivier: 'Olivier',
+  // Diagnostic complet
+  complet: 'Diagnostic complet', completAide: 'Une IA en ligne reconnaît toutes les plantes et explique le problème, les causes et quoi faire.',
+  completVerifier: 'Votre plante n’est pas celle indiquée, ou vous voulez plus de détails ? Une IA en ligne examine la photo.',
+  completAccord: 'La photo est envoyée à Google (Gemini), qui peut l’utiliser pour améliorer ses services. Votre nom et votre position ne sont pas envoyés.',
+  completDemander: 'Accepter et lancer', completLancer: 'Lancer le diagnostic complet',
+  completEnCours: 'Une IA examine votre plante…', completNote: 'Avis donné par une IA en ligne. Elle peut se tromper.',
+  pasUnePlante: 'Aucune plante reconnue sur cette photo.', pasUnePlanteAide: 'Photographiez la plante de près, en plein jour.',
+  certitude: 'Certitude', gravite: 'Gravité', niveau_faible: 'faible', niveau_moyenne: 'moyenne', niveau_elevee: 'élevée',
+  prevention: 'Prévention', autres_possibilites: 'Autres possibilités',
   // Fiche
   symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
   modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',
@@ -107,6 +117,9 @@ export default {
   erreur_position_refusee: 'La position est refusée. Vous pouvez l’autoriser dans les réglages.',
   erreur_position_introuvable: 'Position introuvable. Activez la localisation ou touchez la carte.',
   erreur_plante_non_malade: 'Seule une plante malade peut être signalée.',
+  erreur_complet_quota: 'Limite de diagnostics complets atteinte. Réessayez plus tard.',
+  erreur_complet_echec: 'L’IA en ligne n’a pas répondu. Réessayez dans un instant.',
+  erreur_complet_inactif: 'Le diagnostic complet n’est pas activé sur ce serveur.',
   erreur_photo: 'Cette photo n’a pas pu être préparée. Essayez-en une autre.',
   erreur_inconnue: 'Une erreur est survenue. Réessayez.',
 };

@@ -124,5 +124,5 @@ class TestFiches(TestApi):
         with patch("core.fiches.cache", side_effect=PanneRedis):
             fiche = omar.get(url).json()
         self.assertEqual((fiche["langue"], fiche["source"]), ("ar", "mongodb"))
-        self.assertEqual(len(omar.get("/api/diseases").json()), 12)
+        self.assertEqual(len(omar.get("/api/diseases").json()), 14)
         self.assertEqual(omar.get("/api/diseases/999999").status_code, 404)
