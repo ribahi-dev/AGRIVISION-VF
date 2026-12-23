@@ -36,6 +36,16 @@ export default {
   aucuneAlerte: 'Aucune alerte.',
   activerZone: 'Choisissez votre zone pour recevoir les alertes des foyers proches.',
   choisirZone: 'Choisir ma zone', nonLue: 'Nouvelle',
+  // Météo
+  meteoTitre: 'Mildiou : risque météo', meteoActiver: 'Accepter et activer',
+  meteoAccord: 'L’app peut vous prévenir quand le temps favorise le mildiou. Votre zone, arrondie à 10 km environ, est envoyée au service météo Open-Meteo.',
+  meteo_faible: 'Le temps prévu ne favorise pas le mildiou.',
+  meteo_moyen: 'Une journée humide est prévue. Aérez les cultures et évitez de mouiller le feuillage.',
+  meteo_eleve: 'Deux jours humides et doux de suite : temps idéal pour le mildiou. Contrôlez tomates et pommes de terre chaque jour.',
+  meteoPluie: 'pluie {mm} mm', meteoHumide: '{heures} h humides',
+  meteoNote: 'Estimation d’après les critères de Smith. Données : Open-Meteo.',
+  meteoErreur: 'La météo n’est pas disponible pour le moment.',
+  aujourdhui: 'Aujourd’hui', demain: 'Demain', apresDemain: 'Après-dem.',
   // Scan
   cameraNecessaire: 'La caméra sert à photographier la plante.',
   autoriserCamera: 'Autoriser la caméra', galerie: 'Choisir dans la galerie',
@@ -68,6 +78,12 @@ export default {
   pasUnePlante: 'Aucune plante reconnue sur cette photo.', pasUnePlanteAide: 'Photographiez la plante de près, en plein jour.',
   certitude: 'Certitude', gravite: 'Gravité', niveau_faible: 'faible', niveau_moyenne: 'moyenne', niveau_elevee: 'élevée',
   prevention: 'Prévention', autres_possibilites: 'Autres possibilités',
+  // Suivi après le diagnostic
+  planTitre: 'Votre plan d’action', planAide: 'Cochez une étape pour commencer le suivi de cette plante.',
+  controlePrevu: 'Contrôle prévu le {date}', controleMaintenant: 'C’est le moment de vérifier cette plante.',
+  controler: 'Reprendre une photo', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
+  planGuerie: 'Bravo, cette plante va mieux ! Continuez à la surveiller.',
+  plantesASuivre: 'Plantes à suivre', etapesFaites: '{faites} étape(s) sur {total}',
   // Fiche
   symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
   modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',
@@ -82,6 +98,13 @@ export default {
   autourDeVous: 'Foyers autour de vous',
   chercherIci: 'Chercher ici', aDistance: 'À {distance}', votreSignalement: 'Votre signalement',
   confirmer: 'Confirmer le foyer', rejeter: 'Rejeter', carteHorsLigne: 'La carte a besoin d’Internet.',
+  risque_faible: 'Risque faible', risque_moyen: 'Vigilance', risque_eleve: 'Risque élevé',
+  conseil_faible: 'Rien d’inquiétant n’est signalé ici. Un foyer peut exister sans être signalé : surveillez vos plants.',
+  conseil_moyen: 'Des foyers sont signalés dans cette zone. Contrôlez vos plants cette semaine.',
+  conseil_eleve: 'Un foyer est confirmé à moins de 10 km. Contrôlez vos plants aujourd’hui.',
+  foyersConfirmes: 'confirmé(s)', foyersAVerifier: 'à vérifier', plusProche: 'le plus proche',
+  maladieDominante: 'Maladie la plus signalée : {maladie} ({total})',
+  controlerPlants: 'Contrôler mes plants', reduire: 'Réduire', voirDetails: 'Voir les détails', aSurveiller: 'À surveiller chez vous', gestesUtiles: 'Les bons gestes',
   // Signalement
   positionFoyer: 'Position du foyer', positionFoyerAide: 'Touchez la carte pour corriger la position.',
   commentaire: 'Commentaire (facultatif)', envoyerSignalement: 'Envoyer le signalement',

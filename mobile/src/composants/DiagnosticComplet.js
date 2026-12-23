@@ -10,7 +10,8 @@ import { diagnostiquerComplet } from '../store/historique';
 import { changerPreference } from '../store/preferences';
 import { couleurs, espace, rayon, voile } from '../theme';
 import { Bouton, Erreur, Message, Squelette, Texte } from './base';
-import { Entree, Verre } from './Verre';
+import PlanAction from './PlanAction';
+import { Entree, Tactile, Verre } from './Verre';
 
 const PARTIES = [
   ['symptomes', 'eye', couleurs.malade],
@@ -30,12 +31,38 @@ function Jauge({ libelle, niveau }) {
   );
 }
 
-function Contenu({ complet: c }) {
+/** Une partie du diagnostic. Fermée, elle ne montre que son titre : l'écran reste court. */
+function Partie({ cle, icone, teinte, lignes, ouverteAuDepart }) {
+  const t = useT();
+  const [ouverte, setOuverte] = useState(ouverteAuDepart);
+  return (
+    <Verre style={styles.carte}>
+      <Tactile onPress={() => setOuverte(!ouverte)} accessibilityLabel={t(cle)}
+        accessibilityState={{ expanded: ouverte }} style={styles.titre}>
+        <View style={[styles.icone, { backgroundColor: voile(teinte, 0.16) }]}>
+          <Ionicons name={icone} size={19} color={teinte} />
+        </View>
+        <Texte type="sousTitre" style={styles.souple}>{t(cle)}</Texte>
+        <Ionicons name={ouverte ? 'chevron-up' : 'chevron-down'} size={18} color={couleurs.texteDoux} />
+      </Tactile>
+      {ouverte && lignes.map((ligne) => (
+        <View key={ligne} style={styles.ligne}>
+          <View style={[styles.puce, { backgroundColor: teinte }]} />
+          <Texte style={styles.souple}>{ligne}</Texte>
+        </View>
+      ))}
+    </Verre>
+  );
+}
+
+function Contenu({ complet: c, diagnostic, onControler }) {
   const t = useT();
   if (!c.est_une_plante) {
     return <Message ton="doute">{`${t('pasUnePlante')} ${t('pasUnePlanteAide')}`}</Message>;
   }
   const couleur = COULEURS_ETAT[c.etat] ?? couleurs.malade;
+  // Pour une maladie connue de notre modèle, l'écran montre déjà le plan de sa fiche.
+  const plan = c.etat !== 'saine' && c.traitements.length > 0 && diagnostic.resultat !== 'malade';
   return (
     <>
       <Entree>
@@ -53,22 +80,16 @@ function Contenu({ complet: c }) {
           </View>
         </Verre>
       </Entree>
-      {PARTIES.filter(([cle]) => c[cle].length > 0).map(([cle, icone, teinte], rang) => (
-        <Entree key={cle} rang={rang + 1}>
-          <Verre style={styles.carte}>
-            <View style={styles.titre}>
-              <View style={[styles.icone, { backgroundColor: voile(teinte, 0.16) }]}>
-                <Ionicons name={icone} size={19} color={teinte} />
-              </View>
-              <Texte type="sousTitre" style={styles.souple}>{t(cle)}</Texte>
-            </View>
-            {c[cle].map((ligne) => (
-              <View key={ligne} style={styles.ligne}>
-                <View style={[styles.puce, { backgroundColor: teinte }]} />
-                <Texte style={styles.souple}>{ligne}</Texte>
-              </View>
-            ))}
-          </Verre>
+      {plan && (
+        <Entree rang={1}>
+          <PlanAction id={diagnostic.id} nom={`${c.plante} : ${c.probleme}`} etapes={[...new Set(c.traitements)]}
+            onControler={onControler} />
+        </Entree>
+      )}
+      {PARTIES.filter(([cle]) => c[cle].length > 0 && !(plan && cle === 'traitements')).map(([cle, icone, teinte], rang) => (
+        <Entree key={cle} rang={rang + 2}>
+          <Partie cle={cle} icone={icone} teinte={teinte} lignes={c[cle]}
+            ouverteAuDepart={cle === 'symptomes' || cle === 'traitements'} />
         </Entree>
       ))}
       <Texte type="petit">{t('completNote')}</Texte>
@@ -76,7 +97,7 @@ function Contenu({ complet: c }) {
   );
 }
 
-export default function DiagnosticComplet({ diagnostic }) {
+export default function DiagnosticComplet({ diagnostic, onControler }) {
   const t = useT();
   const langue = useLangue();
   const dispatch = useDispatch();
@@ -105,7 +126,7 @@ export default function DiagnosticComplet({ diagnostic }) {
     if (accord || resultat !== 'incertain') await demander(false);
   }
 
-  if (complet) return <Contenu complet={complet} />;
+  if (complet) return <Contenu complet={complet} diagnostic={diagnostic} onControler={onControler} />;
   if (charge) {
     return (
       <View accessibilityLiveRegion="polite" style={styles.attente}>

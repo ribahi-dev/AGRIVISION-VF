@@ -8,9 +8,11 @@ import Anneau from '../composants/Anneau';
 import { Bouton, Ecran, Message, Pastille, Texte, Vide } from '../composants/base';
 import DiagnosticComplet from '../composants/DiagnosticComplet';
 import { cleResultat } from '../composants/LigneDiagnostic';
+import PlanAction from '../composants/PlanAction';
 import { Entree, Verre } from '../composants/Verre';
 import { useT } from '../i18n';
 import { vibrer } from '../services/vibration';
+import { useFiche } from '../services/useFiche';
 import { useNoms } from '../services/useNoms';
 import { synchroniser } from '../store/historique';
 import { couleurs, espace, rayon, styleResultat } from '../theme';
@@ -26,6 +28,7 @@ export default function Resultat({ route, navigation }) {
   const { liste, chargement } = useSelector((e) => e.historique);
   const d = liste.find((x) => x.id === route.params.id);
   const resultat = d?.resultat;
+  const fiche = useFiche(resultat === 'malade' ? d.maladie?.id : null);
   useEffect(() => {
     if (resultat === 'saine') vibrer.succes();
     else if (resultat) vibrer.attention();
@@ -38,6 +41,7 @@ export default function Resultat({ route, navigation }) {
   // Plante inconnue de notre modèle : l'IA en ligne prend le relais, sa réponse remplace la carte.
   const relais = d.resultat === 'incertain' && d.complet_disponible;
   const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
+  const autrePhoto = () => navigation.navigate('Onglets', { screen: 'Scan' });
   return (
     <Ecran teinte={modele.couleur}>
       <Entree>
@@ -72,8 +76,15 @@ export default function Resultat({ route, navigation }) {
         </Entree>
       )}
 
+      {fiche?.traitements?.length > 0 && (
+        <Entree rang={2}>
+          <PlanAction id={d.id} etapes={fiche.traitements} onControler={autrePhoto}
+            nom={`${nomCulture(d.culture)} : ${nomMaladie(d.maladie)}`} />
+        </Entree>
+      )}
+
       {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
-        <DiagnosticComplet key={d.id} diagnostic={d} />
+        <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} />
       )}
 
       <Entree rang={2} style={styles.actions}>
@@ -91,7 +102,7 @@ export default function Resultat({ route, navigation }) {
         )}
         {d.resultat !== 'en_attente' && (
           <Bouton variante={aReprendre ? 'plein' : 'ligne'} icone="scan" titre={t('autrePhoto')}
-            onPress={() => navigation.navigate('Onglets', { screen: 'Scan' })} />
+            onPress={autrePhoto} />
         )}
       </Entree>
       <Texte type="petit" style={styles.note}>{t('avertissement')}</Texte>
