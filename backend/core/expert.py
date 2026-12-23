@@ -12,15 +12,18 @@ import logging
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from django.conf import settings
 
+from .donnees.fiches import MALADIES
 from .erreurs import ErreurApi
 
 journal = logging.getLogger("core")
 
 ETATS = ("saine", "maladie", "ravageur", "carence", "stress", "indetermine")
 NIVEAUX = ("faible", "moyenne", "elevee")
+AUCUNE = "aucune"
 
 CONSIGNE = """Tu es agronome au Maroc. Un agriculteur te montre une photo.
 1. Identifie la plante : nom courant et nom scientifique.
@@ -53,6 +56,10 @@ SCHEMA = {
         "nom_scientifique": _texte("Nom latin, vide si inconnu"),
         "etat": _texte("État général", enum=list(ETATS)),
         "probleme": _texte("Nom du problème, ou « Plante en bonne santé »"),
+        # Fait le lien avec nos fiches : ce foyer pourra être signalé sur la carte.
+        "maladie_connue": _texte(
+            "Code de la liste si c'est exactement cette maladie sur cette culture, sinon "
+            f"« {AUCUNE} »", enum=[*(m["code"] for m in MALADIES), AUCUNE]),
         "certitude": _texte("Certitude sur le problème", enum=list(NIVEAUX)),
         "gravite": _texte("Gravité pour la plante", enum=list(NIVEAUX)),
         "resume": _texte("Le diagnostic expliqué en deux ou trois phrases"),
@@ -80,7 +87,9 @@ def _appeler(image_jpeg, langue, modele, delai):
             {"text": "Fais le diagnostic complet de cette plante."},
         ]}],
         "generationConfig": {
-            "responseMimeType": "application/json", "responseJsonSchema": SCHEMA},
+            "responseMimeType": "application/json", "responseJsonSchema": SCHEMA,
+            # Réflexion courte : presque deux fois plus rapide lors de nos essais.
+            "thinkingConfig": {"thinkingLevel": "low"}},
     }
     requete = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{modele}:generateContent",
@@ -110,32 +119,56 @@ def _verifier(reponse):
     return propre
 
 
-def diagnostiquer(image_jpeg, langue):
-    """Renvoie (diagnostic complet, modèle utilisé), ou une erreur claire pour l'application."""
-    if not disponible():
-        raise ErreurApi(503, "complet_inactif", "Le diagnostic complet n'est pas activé.")
-    nom_langue = {"fr": "français", "ar": "arabe standard simple"}[langue]
-    limite = time.monotonic() + settings.EXPERT_DELAI
-    quota = False
-    # Deux tours : l'offre gratuite est parfois saturée pendant quelques secondes.
-    for essai, modele in enumerate([*settings.GEMINI_MODELES, *settings.GEMINI_MODELES]):
-        if essai == len(settings.GEMINI_MODELES):
-            time.sleep(settings.EXPERT_PAUSE)
+def _essayer(image_jpeg, langue, modele, limite):
+    """Demande le diagnostic à un modèle, avec un second essai s'il est saturé."""
+    for essai in range(2):
         delai = limite - time.monotonic()
-        if modele != settings.GEMINI_MODELES[-1]:
-            delai -= settings.EXPERT_RESERVE
         if delai < 5:
-            continue  # plus assez de temps pour ce modèle
+            break  # plus assez de temps pour une réponse
         try:
-            return _verifier(json.loads(_appeler(image_jpeg, nom_langue, modele, delai))), modele
+            return _verifier(json.loads(_appeler(image_jpeg, langue, modele, delai)))
         except urllib.error.HTTPError as e:
             journal.warning("Diagnostic complet : %s répond HTTP %s", modele, e.code)
-            quota = e.code == 429
-            if e.code in (400, 401, 403):
-                break  # clé ou demande refusée : réessayer ne changerait rien
+            if e.code in (400, 401, 403, 429):
+                raise  # clé, demande ou quota refusés : réessayer ne changerait rien
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
             # Réseau coupé, délai dépassé, réponse vide ou bloquée, format inattendu.
             journal.warning("Diagnostic complet : %s, %s", modele, type(e).__name__)
-    if quota:
+        if essai == 0:
+            time.sleep(settings.EXPERT_PAUSE)
+    raise TimeoutError(modele)
+
+
+def diagnostiquer(image_jpeg, langue):
+    """Renvoie (diagnostic complet, modèle utilisé), ou une erreur claire pour l'application.
+
+    Tous les modèles sont interrogés en même temps. Les plus précis ont quelques secondes
+    d'avance (EXPERT_PATIENCE) ; ensuite, la meilleure réponse déjà arrivée est gardée.
+    """
+    if not disponible():
+        raise ErreurApi(503, "complet_inactif", "Le diagnostic complet n'est pas activé.")
+    nom_langue = {"fr": "français", "ar": "arabe standard simple"}[langue]
+    debut = time.monotonic()
+    limite = debut + settings.EXPERT_DELAI
+    modeles = settings.GEMINI_MODELES  # du plus précis au plus rapide
+    equipe = ThreadPoolExecutor(len(modeles))
+    taches = [equipe.submit(_essayer, image_jpeg, nom_langue, m, limite) for m in modeles]
+    equipe.shutdown(wait=False)  # on n'attendra pas les modèles trop lents
+    while True:
+        finies = [t for t in taches if t.done()]
+        reussies = [t for t in finies if not t.exception()]
+        maintenant = time.monotonic()
+        if reussies:
+            choisie = reussies[0]
+            rang = taches.index(choisie)
+            # Inutile d'attendre si tous les modèles plus précis ont déjà échoué.
+            if all(t.done() for t in taches[:rang]) or (
+                    maintenant >= debut + settings.EXPERT_PATIENCE):
+                return choisie.result(), modeles[rang]
+        if len(finies) == len(taches) or maintenant >= limite:
+            break
+        fin = debut + settings.EXPERT_PATIENCE if reussies else limite
+        wait([t for t in taches if not t.done()], fin - maintenant, FIRST_COMPLETED)
+    if any(getattr(t.exception(), "code", None) == 429 for t in finies):
         raise ErreurApi(429, "complet_quota", "Trop de demandes. Réessayez plus tard.")
     raise ErreurApi(502, "complet_echec", "Le diagnostic complet a échoué.")

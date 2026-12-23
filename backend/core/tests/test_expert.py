@@ -1,4 +1,5 @@
 import json
+import time
 import urllib.error
 from unittest.mock import patch
 
@@ -10,8 +11,9 @@ from .base import Composant, TestApi, photo, prediction
 
 REPONSE = {
     "est_une_plante": True, "plante": "Rosier", "nom_scientifique": "Rosa sp.",
-    "etat": "maladie", "probleme": "Maladie des taches noires", "certitude": "elevee",
-    "gravite": "moyenne", "resume": "Un champignon attaque les feuilles.",
+    "etat": "maladie", "probleme": "Maladie des taches noires", "maladie_connue": "aucune",
+    "certitude": "elevee", "gravite": "moyenne",
+    "resume": "Un champignon attaque les feuilles.",
     "symptomes": ["Taches noires"], "causes": ["Humidité"], "traitements": ["Couper les feuilles"],
     "prevention": ["Arroser au pied"], "autres_possibilites": [],
 }
@@ -72,19 +74,75 @@ class TestDiagnosticComplet(TestApi):
         with self.settings(EXPERT_MAX_PAR_JOUR=0):
             self.assertEqual(self.demander().json()["erreur"], "complet_quota")
 
-    def test_second_modele_si_le_premier_est_sature(self):
-        sature = urllib.error.HTTPError("u", 503, "", {}, None)
-        with patch("core.expert._appeler", side_effect=[sature, json.dumps(REPONSE)]) as appel:
-            _, modele = expert.diagnostiquer(b"jpeg", "fr")
-        self.assertEqual((modele, appel.call_count), ("gemini-3.6-flash", 2))
+    def interroger(self, **modeles):
+        """Remplace les trois modèles par des fonctions et renvoie le modèle retenu."""
+        def appeler(image, langue, modele, delai):
+            self.appels.append(modele)
+            return modeles["m" + modele.split("-")[1].replace(".", "_")]()
+        self.appels = []
+        with patch("core.expert._appeler", side_effect=appeler):
+            return expert.diagnostiquer(b"jpeg", "fr")[1]
+
+    @staticmethod
+    def apres(secondes):
+        def repondre():
+            time.sleep(secondes)
+            return json.dumps(REPONSE)
+        return repondre
+
+    @staticmethod
+    def refus(code):
+        def repondre():
+            raise urllib.error.HTTPError("u", code, "", {}, None)
+        return repondre
+
+    def test_le_plus_precis_gagne_s_il_est_rapide(self):
+        with self.settings(EXPERT_PATIENCE=5):
+            modele = self.interroger(
+                m3_8=self.apres(0.2), m3_6=self.apres(0), m3_5=self.apres(0))
+        self.assertEqual(modele, "gemini-3.8-flash")
+
+    def test_le_rapide_gagne_si_les_autres_tardent(self):
+        debut = time.monotonic()
+        with self.settings(EXPERT_PATIENCE=0.2):
+            modele = self.interroger(
+                m3_8=self.apres(1.5), m3_6=self.apres(1.5), m3_5=self.apres(0))
+        self.assertEqual(modele, "gemini-3.5-flash-lite")
+        self.assertLess(time.monotonic() - debut, 1)
+
+    def test_pas_d_attente_si_les_precis_ont_echoue(self):
+        debut = time.monotonic()
+        modele = self.interroger(m3_8=self.refus(503), m3_6=self.refus(429), m3_5=self.apres(0.1))
+        self.assertEqual(modele, "gemini-3.5-flash-lite")
+        self.assertLess(time.monotonic() - debut, 3)
+        # Saturé (503) : second essai. Quota atteint (429) : inutile d'insister.
+        self.assertEqual(self.appels.count("gemini-3.8-flash"), 2)
+        self.assertEqual(self.appels.count("gemini-3.6-flash"), 1)
+
+    def test_maladie_connue_signalable(self):
+        """Notre modèle hésite, l'IA en ligne reconnaît le mildiou : le foyer peut être signalé."""
+        def signaler():
+            return self.omar.post("/api/reports", {
+                "diagnostic_id": self.scan["id"], "latitude": 33.5, "longitude": -7.6})
+        self.assertEqual(signaler().json()["erreur"], "plante_non_malade")
+        reponse = self.demander(REPONSE | {"maladie_connue": "Tomato___Late_blight"}).json()
+        self.assertEqual(reponse["maladie"]["id"], self.mildiou.id)
+        self.assertNotIn("maladie_connue", reponse)
+        self.assertEqual(signaler().status_code, 201)
+        self.assertEqual(signaler().json()["maladie"]["id"], self.mildiou.id)
+
+    def test_maladie_peu_sure_non_signalable(self):
+        reponse = self.demander(
+            REPONSE | {"maladie_connue": "Tomato___Late_blight", "certitude": "faible"})
+        self.assertIsNone(reponse.json()["maladie"])
 
     def test_requete_envoyee(self):
         """Seules la photo et la consigne partent, et la clé n'est pas dans l'adresse."""
         contenu = {"candidates": [{"content": {"parts": [{"text": json.dumps(REPONSE)}]}}]}
         with patch("core.expert.urllib.request.urlopen") as ouvrir:
             ouvrir.return_value.__enter__.return_value.read.return_value = json.dumps(contenu)
-            reponse, modele = expert.diagnostiquer(b"jpeg", "fr")
-        self.assertEqual((reponse["etat"], modele), ("maladie", "gemini-3.8-flash"))
+            reponse, _ = expert.diagnostiquer(b"jpeg", "fr")
+        self.assertEqual(reponse["etat"], "maladie")
         requete = ouvrir.call_args.args[0]
         self.assertNotIn("cle-de-test", requete.full_url)
         self.assertNotIn(b"omar", requete.data)
@@ -99,12 +157,3 @@ class TestDiagnosticComplet(TestApi):
         with Composant():
             effacer_compte(charge)
         self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
-
-    def test_temps_garde_pour_le_dernier_modele(self):
-        horloge = iter([0, 0])  # départ et premier modèle ; ensuite, 30 s sont passées
-        reponses = [TimeoutError, json.dumps(REPONSE)]
-        with (patch("core.expert.time.monotonic", side_effect=lambda: next(horloge, 30)),
-              patch("core.expert._appeler", side_effect=reponses) as appel):
-            _, modele = expert.diagnostiquer(b"jpeg", "fr")
-        self.assertEqual(modele, "gemini-3.5-flash-lite")
-        self.assertGreaterEqual(appel.call_args.args[3], 20)

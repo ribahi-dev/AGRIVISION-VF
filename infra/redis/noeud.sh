@@ -5,7 +5,7 @@ set -e
 cat > /tmp/users.acl <<ACL
 user default off
 user admin on >$REDIS_ADMIN_PASSWORD ~* &* +@all
-user agri_app on >$REDIS_APP_PASSWORD ~fiche:* ~jwt:revoque:* ~login:* %R~geo:foyers &canal:foyers +@connection +get +set +del +exists +incrby +expire +ttl +geosearch +publish +multi +exec
+user agri_app on >$REDIS_APP_PASSWORD ~fiche:* ~meteo:* ~jwt:revoque:* ~login:* %R~geo:foyers &canal:foyers +@connection +get +set +del +exists +incrby +expire +ttl +geosearch +publish +multi +exec
 user agri_worker on >$REDIS_WORKER_PASSWORD ~geo:* ~foyers:dates &canal:foyers +@connection +geoadd +geosearch +zadd +zrem +zrange +zrangebyscore +del +rename +multi +exec +subscribe +unsubscribe
 user agri_repl on >$REDIS_REPL_PASSWORD +psync +replconf +ping
 user agri_sentinel on >$REDIS_SENTINEL_PASSWORD &* +multi +exec +slaveof +ping +subscribe +publish +info +role +config|rewrite +client|setname +client|kill +script|kill

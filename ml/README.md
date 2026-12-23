@@ -16,7 +16,7 @@ Si `modele.onnx` est absent, l'API donne un résultat simulé et l'application l
 **Sur Google Colab (gratuit, plus rapide).** Ouvrir `entrainement_colab.ipynb` dans Colab, choisir
 *Exécution > Modifier le type d'exécution > GPU*, puis tout exécuter.
 
-**Sur un PC.** Prévoir environ 10 minutes par époque avec un processeur 4 cœurs.
+**Sur un PC.** Prévoir environ une heure avec un processeur 4 cœurs.
 
 ```bash
 pip install -r ml/requirements.txt
@@ -24,7 +24,9 @@ git clone --depth 1 https://github.com/spMohanty/PlantVillage-Dataset ../PlantVi
 git clone --depth 1 https://github.com/sinanuguz/CNN_olive_dataset ../olivier
 sudo apt install libarchive-tools   # bsdtar ouvre les archives .rar ; sous Windows : 7-Zip
 for f in ../olivier/*.rar; do bsdtar -xf "$f" -C ../olivier; done
-python ml/entrainer.py --donnees ../PlantVillage-Dataset/raw/color --olivier ../olivier --epoques 3
+git clone --depth 1 https://github.com/pratikkayal/PlantDoc-Dataset ../PlantDoc-Dataset
+python ml/photos_web.py ../PlantDoc-Dataset ../web
+python ml/entrainer.py --donnees ../PlantVillage-Dataset/raw/color --olivier ../olivier --web ../web
 ```
 
 Relancer ensuite l'API et le worker : `docker compose --profile simple restart api worker`.

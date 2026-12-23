@@ -83,6 +83,14 @@ def avec_fiche(d, langue):
     return donnees
 
 
+def maladie_reconnue(document):
+    """Maladie de nos fiches reconnue par le diagnostic complet, ou None."""
+    if not document or document["certitude"] == "faible":
+        return None
+    # .get : les documents plus anciens n'ont pas ce champ.
+    return Maladie.objects.filter(code_classe=document.get("maladie_connue")).first()
+
+
 def avec_resumes(donnees, langue):
     """Ajoute à chaque diagnostic le nom trouvé par le diagnostic complet, s'il existe."""
     try:
@@ -234,5 +242,7 @@ class DiagnosticComplet(APIView):
 
     @staticmethod
     def _en_json(document):
-        caches = {"_id", "utilisateur_id"}
-        return {c: v for c, v in document.items() if c not in caches}
+        caches = {"_id", "utilisateur_id", "maladie_connue"}
+        maladie = maladie_reconnue(document)
+        return {c: v for c, v in document.items() if c not in caches} | {
+            "maladie": maladie and {"id": maladie.id, "nom": maladie.nom}}
