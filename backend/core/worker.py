@@ -179,6 +179,7 @@ def effacer_compte(charge):
     cache().zrem(GEO_UTILISATEURS, identifiant)
     mongo().alertes.delete_many({"utilisateur_id": identifiant})
     mongo().journaux_inference.delete_many({"diagnostic_id": {"$in": charge["diagnostics"]}})
+    mongo().diagnostics_complets.delete_many({"utilisateur_id": identifiant})
     # Les signalements restent utiles aux voisins : on efface seulement leur auteur.
     mongo().signalements.update_many(
         {"utilisateur_id": identifiant}, {"$set": {"utilisateur_id": None, "commentaire": ""}}

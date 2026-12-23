@@ -2,6 +2,7 @@
 import logging
 import time
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -16,7 +17,8 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .. import ia
+from .. import expert, ia
+from ..bases import mongo
 from ..champs import Latitude, Longitude, langue_demandee
 from ..erreurs import ErreurApi
 from ..fiches import lire_fiche
@@ -65,6 +67,7 @@ def en_json(d):
         "modele": d.modele.version,
         # L'application doit afficher clairement qu'un résultat est simulé.
         "simulation": d.modele.version == ia.VERSION_SIMULATION,
+        "complet_disponible": expert.disponible(),
     }
 
 
@@ -78,6 +81,24 @@ def avec_fiche(d, langue):
             journal.warning("MongoDB en panne : diagnostic renvoyé sans fiche.")
             donnees["fiche"] = None
     return donnees
+
+
+def avec_resumes(donnees, langue):
+    """Ajoute à chaque diagnostic le nom trouvé par le diagnostic complet, s'il existe."""
+    try:
+        documents = list(mongo().diagnostics_complets.find(
+            {"diagnostic_id": {"$in": [d["id"] for d in donnees]}},
+            {"diagnostic_id": 1, "langue": 1, "plante": 1, "probleme": 1, "est_une_plante": 1},
+        ))
+    except PyMongoError:
+        return donnees  # l'historique reste lisible, sans ces noms
+    # La langue demandée passe en dernier : elle remplace l'autre.
+    documents.sort(key=lambda x: x["langue"] == langue)
+    resumes = {
+        x["diagnostic_id"]: {"plante": x["plante"], "probleme": x["probleme"]}
+        for x in documents if x["est_une_plante"]
+    }
+    return [d | {"complet": resumes.get(d["id"])} for d in donnees]
 
 
 def mes_diagnostics(request):
@@ -97,7 +118,8 @@ class Diagnostics(APIView):
     def get(self, request):
         pagination = Page()
         page = pagination.paginate_queryset(mes_diagnostics(request), request)
-        return pagination.get_paginated_response([en_json(d) for d in page])
+        return pagination.get_paginated_response(
+            avec_resumes([en_json(d) for d in page], langue_demandee(request)))
 
     def post(self, request):
         formulaire = DemandeSerializer(data=request.data)
@@ -173,3 +195,44 @@ class ImageDiagnostic(APIView):
         if not fichier.is_file():
             raise Http404
         return FileResponse(fichier.open("rb"), content_type="image/jpeg")
+
+
+class DiagnosticComplet(APIView):
+    """Diagnostic complet de n'importe quelle plante (F16).
+
+    Le document est gardé dans MongoDB : sa forme suit la réponse de l'IA, et une même photo
+    n'est envoyée qu'une fois par langue.
+    """
+
+    def post(self, request, id):
+        diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
+        langue = langue_demandee(request)
+        cle = {"diagnostic_id": str(id), "langue": langue}
+        documents = mongo().diagnostics_complets
+        if existant := documents.find_one(cle):
+            return Response(self._en_json(existant))
+
+        # L'accord est demandé par l'application, puis vérifié ici : la photo va chez un tiers.
+        if request.data.get("accord") is not True:
+            raise ErreurApi(400, "accord_requis", "L'accord de l'utilisateur est nécessaire.")
+        depuis = timezone.now() - timedelta(days=1)
+        recents = documents.count_documents(
+            {"utilisateur_id": request.user.id, "date": {"$gte": depuis}})
+        if recents >= settings.EXPERT_MAX_PAR_JOUR:
+            raise ErreurApi(429, "complet_quota", "Limite de la journée atteinte.")
+        fichier = settings.MEDIA_ROOT / diagnostic.chemin_image
+        if not fichier.is_file():
+            raise Http404
+        contenu, modele = expert.diagnostiquer(fichier.read_bytes(), langue)
+        document = cle | contenu | {
+            "utilisateur_id": request.user.id, "modele": modele,
+            "date": timezone.now(),
+        }
+        # upsert : deux demandes simultanées ne créent qu'un document.
+        documents.update_one(cle, {"$setOnInsert": document}, upsert=True)
+        return Response(self._en_json(documents.find_one(cle)), status=201)
+
+    @staticmethod
+    def _en_json(document):
+        caches = {"_id", "utilisateur_id"}
+        return {c: v for c, v in document.items() if c not in caches}

@@ -1,0 +1,16 @@
+# Même téléphone, en mode avion : il doit donner seul un avis provisoire (F14).
+appId: ma.agrivision.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Bonjour Amina", timeout: 60000 }
+- tapOn: "Scanner"
+- extendedWaitUntil: { visible: "Choisir dans la galerie", timeout: 15000 }
+- runFlow: choisir-photo.yaml
+- extendedWaitUntil: { visible: "Avis provisoire.*", timeout: 90000 }
+- assertVisible: "Mildiou de la tomate"
+- waitForAnimationToEnd
+- takeScreenshot: 12-sans-reseau
+- scrollUntilVisible: { element: "Voir la fiche et les conseils" }
+- tapOn: "Voir la fiche et les conseils"
+- extendedWaitUntil: { visible: "Symptômes", timeout: 15000 }
+- takeScreenshot: 13-fiche-sans-reseau

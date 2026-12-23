@@ -16,3 +16,8 @@ ml/data/
 ml/runs/
 *.pth
 .DS_Store
+# Sauvegardes : données personnelles
+sauvegardes/
+ml/modele/*.pt
+# Rapport de couverture, refait par npm test
+mobile/coverage/
