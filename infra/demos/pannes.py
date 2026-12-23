@@ -8,18 +8,16 @@
 Chaque panne est mesurée à travers l'API, comme la verrait l'application.
 """
 import json
-import random
-import struct
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
-import zlib
 from pathlib import Path
 
 INFRA = Path(__file__).resolve().parent.parent
+PHOTO = Path(__file__).with_name("feuille-malade.jpg")
 API = "http://localhost:8000/api"
 NOEUDS_MONGO = ["mongo1", "mongo2", "mongo3"]
 NOEUDS_REDIS = {"172.28.0.11": "redis1", "172.28.0.12": "redis2", "172.28.0.13": "redis3"}
@@ -96,29 +94,17 @@ def inscrire():
     })
 
 
-def image_aleatoire():
-    """Petite image PNG unie, écrite à la main pour ne dépendre d'aucune bibliothèque."""
-    def bloc(nom, contenu):
-        crc = struct.pack(">I", zlib.crc32(nom + contenu))
-        return struct.pack(">I", len(contenu)) + nom + contenu + crc
-    couleur = bytes(random.randrange(256) for _ in range(3))
-    lignes = (b"\0" + couleur * 32) * 32
-    entete = struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", entete)
-            + bloc(b"IDAT", zlib.compress(lignes)) + bloc(b"IEND", b""))
-
-
 def diagnostic_malade(jeton):
+    """Envoie une vraie photo de mildiou (PlantVillage) : le modèle refuse les fausses images."""
     limite = uuid.uuid4().hex
-    for _ in range(300):
-        corps = (f'--{limite}\r\nContent-Disposition: form-data; name="image"; filename="a.png"'
-                 "\r\nContent-Type: image/png\r\n\r\n").encode()
-        corps += image_aleatoire() + f"\r\n--{limite}--\r\n".encode()
-        code, diagnostic = appeler("POST", "/scans", corps, jeton,
-                                   f"multipart/form-data; boundary={limite}")
-        if code == 201 and diagnostic["resultat"] == "malade":
-            return diagnostic["id"]
-    sys.exit("Aucun diagnostic « malade » obtenu avec des images de test.")
+    corps = (f'--{limite}\r\nContent-Disposition: form-data; name="image"; filename="a.jpg"'
+             "\r\nContent-Type: image/jpeg\r\n\r\n").encode()
+    corps += PHOTO.read_bytes() + f"\r\n--{limite}--\r\n".encode()
+    code, diagnostic = appeler("POST", "/scans", corps, jeton,
+                               f"multipart/form-data; boundary={limite}")
+    if code != 201 or diagnostic["resultat"] != "malade":
+        sys.exit("La photo de test n'a pas donné un diagnostic « malade ».")
+    return diagnostic["id"]
 
 
 def attendre_succes(action, debut):

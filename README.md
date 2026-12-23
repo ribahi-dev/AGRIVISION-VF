@@ -78,6 +78,9 @@ docker compose --profile simple --profile tests run --rm tests
 
 ## Documentation
 
+**Pour apprendre le projet depuis zéro : [COMPRENDRE-TOUT](COMPRENDRE-TOUT/00-LIRE-EN-PREMIER.md)**, avec
+le cours, le code expliqué ligne par ligne, les questions du jury, le rapport et la présentation.
+
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)
 - [Comprendre le code de l'application](docs/comprendre-l-application.md)
 - [Comprendre et refaire le modèle d'IA](ml/README.md)

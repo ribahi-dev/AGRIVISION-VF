@@ -1,6 +1,6 @@
 # Rapport de tests
 
-État au 22 décembre 2026. Les mesures viennent d'une seule machine Linux (4 cœurs) : elles changent
+État au 23 décembre 2026. Les mesures viennent d'une seule machine Linux (4 cœurs) : elles changent
 d'une machine à l'autre, mais les écarts restent parlants.
 
 ## 1. Tests automatiques
@@ -9,7 +9,7 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
-| Serveur (`backend/core/tests/`) | 54 | Réussis | 86 % (objectif : 60 %) |
+| Serveur (`backend/core/tests/`) | 54 | Réussis | 87 % (objectif : 60 %) |
 | Application (`mobile/src/tests/`) | 41 | Réussis | 81 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
@@ -40,6 +40,12 @@ continu pendant la panne.
 | Primaire PostgreSQL | 0,6 s après la promotion | Erreurs 503 jusqu'à la promotion | Le réplica est promu à la main |
 
 Dans les trois cas, l'ancien nœud principal est revenu ensuite comme réplica.
+
+Second essai, le 23/12/2026, avec le modèle définitif : MongoDB 10,3 s et 0 erreur ; Redis 6,6 s et
+5 erreurs. PostgreSQL n'a pas été refait. La durée varie donc d'un essai à l'autre.
+
+La démonstration envoie `infra/demos/feuille-malade.jpg`, une photo de mildiou de la tomate tirée de
+PlantVillage : il faut un diagnostic « malade » pour pouvoir signaler un foyer.
 
 ## 3. Index et cache
 
@@ -113,7 +119,7 @@ GitHub installe l'APK sur Android 14 et joue ces parcours avec le vrai serveur (
 | Parcours | Ce qui est vérifié |
 | --- | --- |
 | Avec réseau | Adresse du serveur, inscription, analyse d'une photo de mildiou, fiche, signalement, carte |
-| Mode avion | Avis provisoire du téléphone : même maladie que le serveur, 86 % de confiance contre 84 % |
+| Mode avion | Avis provisoire du téléphone : même maladie que le serveur |
 | Retour du réseau | La photo part seule, le résultat du serveur remplace l'avis, passage en arabe |
 
 Ces essais ont révélé cinq défauts, invisibles dans le navigateur et corrigés : arrêt de l'application
