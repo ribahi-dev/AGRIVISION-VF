@@ -10,6 +10,9 @@ let surChangement = () => {};
 let surExpiration = () => {};
 let renouvellement = null;
 
+/** Change de serveur, par exemple pour passer du PC de la salle à l'adresse en ligne. */
+export const definirServeur = (adresse) => { http.defaults.baseURL = adresse; };
+
 export const definirJetons = (nouveaux) => { jetons = nouveaux; };
 export const lireJetons = () => jetons;
 

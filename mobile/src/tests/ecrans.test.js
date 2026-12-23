@@ -30,10 +30,16 @@ async function afficherResultat(diagnostic) {
 beforeEach(() => { local.toutEffacer(); navigation.navigate.mockClear(); });
 
 describe('écran Résultat', () => {
+  it('annonce clairement un avis donné sans réseau', async () => {
+    await afficherResultat({ ...malade, resultat: 'en_attente', maladie: null, avis: malade });
+    expect(screen.getByText(fr.avisProvisoire)).toBeTruthy();
+    expect(screen.getByText('Mildiou de la tomate')).toBeTruthy();
+  });
+
   it('plante malade : fiche et signalement proposés', async () => {
     await afficherResultat(malade);
     expect(screen.getByText('Mildiou de la tomate')).toBeTruthy();
-    expect(screen.getByText('Confiance : 93 %')).toBeTruthy();
+    expect(screen.getByLabelText('Confiance : 93 %')).toBeTruthy();
     await fireEvent.press(screen.getByText(fr.signalerFoyer));
     expect(navigation.navigate).toHaveBeenCalledWith('Signalement', { id: 'x' });
   });
@@ -48,6 +54,36 @@ describe('écran Résultat', () => {
     await afficherResultat({ ...malade, resultat: 'incertain', maladie: null, culture: null });
     expect(screen.getByText(fr.incertainAide)).toBeTruthy();
     expect(screen.queryByText(fr.signalerFoyer)).toBeNull();
+  });
+
+  const complet = {
+    est_une_plante: true, plante: 'Rosier', nom_scientifique: 'Rosa', etat: 'maladie',
+    probleme: 'Taches noires', certitude: 'moyenne', gravite: 'faible', resume: 'Un champignon.',
+    symptomes: ['Points noirs'], causes: [], traitements: ['Couper'], prevention: [], autres_possibilites: [],
+  };
+  const inconnue = {
+    ...malade, resultat: 'incertain', maladie: null, culture: null, complet_disponible: true,
+  };
+
+  it('diagnostic complet : rien ne part avant l’accord', async () => {
+    await afficherResultat(inconnue);
+    const demandes = simulerApi({ 'POST /scans/x/complet': () => [201, complet] });
+    expect(await screen.findByText(fr.completAccord)).toBeTruthy();
+    expect(demandes).toHaveLength(0);
+    await fireEvent.press(screen.getByText(fr.completDemander));
+    expect(await screen.findByText('Taches noires')).toBeTruthy();
+    expect(demandes).toHaveLength(1);
+    expect(JSON.parse(demandes[0].donnees)).toEqual({ accord: true });
+    expect(screen.getByText('Points noirs')).toBeTruthy();
+    expect(screen.queryByText(fr.causes)).toBeNull(); // liste vide : pas de carte
+  });
+
+  it('diagnostic complet : une panne est expliquée et on peut réessayer', async () => {
+    await afficherResultat({ ...malade, complet_disponible: true });
+    simulerApi({ 'POST /scans/x/complet': () => [502, { erreur: 'complet_echec' }] });
+    await fireEvent.press(await screen.findByText(fr.completDemander));
+    expect(await screen.findByText(fr.erreur_complet_echec)).toBeTruthy();
+    expect(screen.getByText(fr.completLancer)).toBeTruthy();
   });
 
   it('annonce clairement un résultat simulé', async () => {

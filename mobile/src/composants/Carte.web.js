@@ -7,12 +7,14 @@ import { Message } from './base';
 import { PAGE } from './pageCarte';
 import { useCarte } from './useCarte';
 
-export default function Carte({ donnees, onFoyer, onChoix, onCentre }) {
+export default function Carte({ donnees, margeHaut = 0, onFoyer, onChoix, onCentre }) {
   const t = useT();
   const cadre = useRef(null);
   const executer = useCallback(
     (texte) => cadre.current?.contentWindow.afficher(JSON.parse(texte)), []);
-  const { recevoir, enErreur } = useCarte({ donnees, executer, onFoyer, onChoix, onCentre });
+  const { recevoir, enErreur } = useCarte({
+    donnees: { ...donnees, margeHaut }, executer, onFoyer, onChoix, onCentre,
+  });
   useEffect(() => {
     const ecouter = (e) => {
       if (e.source === cadre.current?.contentWindow) recevoir(e.data);

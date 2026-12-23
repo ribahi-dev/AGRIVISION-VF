@@ -15,7 +15,8 @@ Pour apprendre à lire le code, voir plutôt [Comprendre le serveur](comprendre-
 | Comptes, diagnostics | PostgreSQL | Contraintes, clés étrangères et transactions |
 | Fiches, signalements, alertes | MongoDB | Documents à listes, index géographique `2dsphere` |
 | Cache, carte, jetons révoqués | Redis | Durée de vie automatique, recherche géographique en mémoire, Pub/Sub |
-| Modèle | MobileNetV3, ONNX Runtime | Petit modèle, rapide sans carte graphique |
+| Modèle | MobileNetV3, ONNX Runtime | Petit modèle : le même fichier tourne sur le serveur et sur le téléphone |
+| Animations, verre | Reanimated, expo-blur, expo-linear-gradient | Animations calculées hors du code JavaScript, donc fluides |
 
 ## 2. PostgreSQL
 
@@ -45,6 +46,7 @@ erDiagram
 | `fiches_maladies` | Un document par maladie et par langue | (maladie, langue) unique |
 | `signalements` | Position, statut, `alertes_creees` | uuid unique, `2dsphere`, (maladie, date), auteur, partiel « à traiter » |
 | `alertes` | Un document par voisin prévenu | (utilisateur, signalement) unique |
+| `diagnostics_complets` | Réponse de l'IA en ligne, par diagnostic et par langue | (diagnostic, langue) unique, (utilisateur, date) |
 | `journaux_inference` | Une trace par analyse | TTL : effacée après 90 jours |
 
 Chaque collection a un schéma `$jsonSchema` : MongoDB refuse un document incomplet.
@@ -73,6 +75,7 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | `GET, PATCH, DELETE /me` | Connecté | Profil, zone d'alerte, suppression |
 | `GET, POST /scans` | Connecté | Ses diagnostics ; nouvelle analyse (image de 5 Mo au plus) |
 | `GET /scans/{id}`, `/scans/{id}/image` | Propriétaire | Détail et photo |
+| `POST /scans/{id}/complet` | Propriétaire | Diagnostic complet par l'IA en ligne ; corps `{"accord": true}` |
 | `GET /diseases`, `/diseases/{id}` | Connecté | Fiches |
 | `PATCH /diseases/{id}` | Administrateur | Modifier une fiche |
 | `GET, POST /reports` | Connecté | Foyers proches ; nouveau signalement |
@@ -91,21 +94,16 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | Un composant compromis | Un compte par composant et par base, avec les seuls droits utiles |
 | Photo piégée | Contenu vérifié, taille limitée, image réenregistrée sans GPS |
 | Vie privée | Zone d'alerte avec consentement, auteur d'un foyer jamais envoyé, compte supprimable |
+| Photo envoyée à un tiers | Seulement après accord, vérifié par l'API ; image seule, sans nom ni position |
+| Clé Gemini volée | Gardée sur le serveur, jamais dans l'APK ; 20 demandes par jour et par utilisateur |
 | Secrets publiés | `infra/.env` est ignoré par Git et créé avec des valeurs aléatoires |
+
+| Téléphone relié à un faux serveur | HTTP accepté seulement vers une adresse locale ; HTTPS obligatoire sur Internet |
 
 **Limite.** En développement, le téléphone parle au PC en HTTP, donc sans chiffrement. N'utilisez
 que des comptes fictifs, sur un Wi-Fi de confiance.
 
-### Passer en HTTPS
-
-Un tunnel donne une adresse HTTPS provisoire à l'API, sans configurer de certificat. Cette méthode
-est utile aussi quand le Wi-Fi de l'école bloque les échanges entre appareils. Elle rend l'API
-accessible depuis Internet tant que la commande tourne. Nous ne l'avons pas encore essayée.
-
-1. Installer `cloudflared`, puis lancer `cloudflared tunnel --url http://localhost:8000`.
-2. Copier le nom affiché, du type `xxx.trycloudflare.com`, dans `DJANGO_ALLOWED_HOSTS` (`infra/.env`).
-3. Dans `infra/` : `docker compose --profile simple up -d`.
-4. Dans `mobile/.env` : `EXPO_PUBLIC_API_URL=https://xxx.trycloudflare.com/api`, puis relancer Expo.
+Pour un serveur sur Internet, Caddy ajoute le HTTPS : voir [Mise en ligne](mise-en-ligne.md).
 
 ## 7. Déploiement
 
@@ -142,10 +140,51 @@ Autres commandes, depuis `infra/` :
 | Ajouter des données fictives | `docker compose exec api python manage.py generer_donnees` |
 | Mesurer les requêtes | `python demos/mesures.py` |
 
-## 8. Limites connues
+## 8. Diagnostic sans réseau (F14)
 
-- Pas de notification quand l'application est fermée, ni de diagnostic sans réseau (F14).
+1. À l'accueil, une fois par jour, l'application copie la liste des maladies et leurs fiches.
+2. Si l'envoi d'une photo échoue faute de réseau, le téléphone prépare l'image comme le serveur
+   (224 × 224 pixels, mêmes moyennes) et exécute `ml/modele/modele.onnx`, inclus dans l'APK.
+3. L'écran affiche un « avis provisoire ». La photo reste en attente.
+4. À la synchronisation, la réponse du serveur remplace l'avis.
+
+Un avis provisoire ne permet pas de signaler un foyer : seul un diagnostic confirmé par le serveur le
+peut. Le calcul est fait par un petit module Android en
+Kotlin (`mobile/modules/diagnostic-local`) : il existe dans l'APK, pas dans Expo Go ni sur iPhone.
+
+## 9. Diagnostic complet de toutes les plantes (F16)
+
+Deux IA se complètent :
+
+| | Notre modèle (`core/ia.py`) | Gemini (`core/expert.py`) |
+| --- | --- | --- |
+| Plantes | Tomate, pomme de terre, poivron, olivier | Toutes |
+| Réseau | Pas nécessaire sur Android | Nécessaire |
+| Durée | Moins d'une seconde | 5 à 50 secondes |
+| Réponse | Une classe et une confiance | Plante, problème, causes, conseils, prévention |
+| Alertes aux voisins | Oui | Non : la maladie n'est pas dans notre liste |
+
+1. Notre modèle répond toujours en premier.
+2. S'il est incertain, l'application demande le diagnostic complet. L'utilisateur donne son accord une
+   seule fois. Pour une plante connue, un bouton permet de le demander aussi.
+3. L'API envoie la photo à Gemini avec un **format JSON imposé**, puis vérifie chaque champ.
+4. La réponse est gardée dans MongoDB : la même photo n'est pas renvoyée.
+
+Avec l'offre gratuite, un modèle est parfois saturé. `GEMINI_MODELES` donne donc une liste essayée dans
+l'ordre, et 20 secondes sont gardées pour le dernier. L'offre gratuite a des limites et permet à Google
+d'utiliser les photos pour améliorer ses produits ; l'offre payante ne le permet pas.
+
+## 10. Fabrication de l'APK
+
+Le workflow `.github/workflows/android.yml` crée le projet Android, construit l'APK et joue les
+parcours de `mobile/e2e/` sur un émulateur relié au vrai serveur : avec réseau, en mode avion, puis au
+retour du réseau. Une étiquette `v…` publie l'APK. Voir [Mise en ligne](mise-en-ligne.md).
+
+## 11. Limites connues
+
+- Pas de notification quand l'application est fermée.
 - Les fiches fr et ar doivent être relues par un agronome avant tout usage réel.
+- L'IA en ligne peut se tromper, même quand elle se dit sûre : voir le [rapport de tests](rapport-de-tests.md).
 - Le modèle est entraîné sur des photos de laboratoire : voir [ml/README.md](../ml/README.md).
 - Tous les conteneurs tournent sur un seul PC : la réplication protège d'un nœud arrêté, pas d'une
   panne du PC.

@@ -1,13 +1,12 @@
 import { useCallback } from 'react';
-import { FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { Erreur, Vide } from '../composants/base';
 import LigneAlerte from '../composants/LigneAlerte';
+import Liste from '../composants/Liste';
 import { useT } from '../i18n';
 import { chargerAlertes, lireAlerte } from '../store/foyers';
-import { couleurs, espace } from '../theme';
 
 export default function Alertes({ navigation }) {
   const t = useT();
@@ -26,10 +25,8 @@ export default function Alertes({ navigation }) {
   }
 
   return (
-    <FlatList
-      style={styles.fond} contentContainerStyle={styles.contenu}
+    <Liste chargement={chargementAlertes} onActualiser={actualiser}
       data={alertes} keyExtractor={(a) => a.id}
-      refreshControl={<RefreshControl refreshing={chargementAlertes} onRefresh={actualiser} />}
       ListHeaderComponent={<Erreur erreur={erreurAlertes} onReessayer={actualiser} />}
       ListEmptyComponent={
         !erreurAlertes && <Vide icone="notifications-outline" titre={t('aucuneAlerte')} />
@@ -37,8 +34,3 @@ export default function Alertes({ navigation }) {
       renderItem={({ item }) => <LigneAlerte alerte={item} onPress={() => ouvrir(item)} />} />
   );
 }
-
-const styles = StyleSheet.create({
-  fond: { flex: 1, backgroundColor: couleurs.fond },
-  contenu: { padding: espace.m, gap: espace.s, width: '100%', maxWidth: 672, alignSelf: 'center' },
-});

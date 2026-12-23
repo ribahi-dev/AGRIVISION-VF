@@ -3,9 +3,15 @@
 Application mobile qui donne un premier avis sur la maladie d'une plante à partir d'une photo,
 et qui prévient les agriculteurs voisins quand un foyer apparaît.
 
+**Installer l'application :** télécharger `AgriVision-Maroc.apk` dans
+[Releases](https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/releases), puis suivre le
+[guide d'utilisation](docs/guide-utilisateur.md).
+
 Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **NoSQL & Big Data**.
 
 > Le résultat est une aide, pas un diagnostic officiel. En cas de doute, consulter un technicien agricole.
+
+![Accueil, résultat, avis sans réseau, carte, historique et accueil en arabe](docs/images/apercu.jpg)
 
 ## Architecture
 
@@ -13,7 +19,8 @@ Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **No
 Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : comptes, diagnostics
                                        │     ├──> MongoDB    : fiches, signalements, alertes
                                        │     └──> Redis      : cache, carte, jetons révoqués
-                                       └── modèle ONNX
+                                       └── modèle ONNX (aussi dans le téléphone, pour le mode sans réseau)
+                                       └── Gemini (facultatif) : diagnostic complet de toute plante
                        Worker Django ──> les trois bases : alertes, nettoyage
 ```
 
@@ -43,6 +50,10 @@ Test : <http://localhost:8000/api/health> répond `{"etat":"ok"}`.
 
 L'adresse IP s'obtient avec `ipconfig` sous Windows, ou `ip addr` sous Linux.
 
+**Reconnaître toutes les plantes (facultatif).** Créez une clé gratuite sur
+[Google AI Studio](https://aistudio.google.com/apikey), collez-la dans `infra/.env` après `GEMINI_CLE=`,
+puis relancez la dernière commande. La clé est secrète : ne la mettez ni dans Git, ni dans l'application.
+
 ### 2. Créer un administrateur ou un technicien
 
 L'inscription dans l'application crée toujours un agriculteur.
@@ -67,9 +78,13 @@ docker compose --profile simple --profile tests run --rm tests
 
 ## Documentation
 
+**Pour apprendre le projet depuis zéro : [COMPRENDRE-TOUT](COMPRENDRE-TOUT/00-LIRE-EN-PREMIER.md)**, avec
+le cours, le code expliqué ligne par ligne, les questions du jury, le rapport et la présentation.
+
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)
 - [Comprendre le code de l'application](docs/comprendre-l-application.md)
 - [Comprendre et refaire le modèle d'IA](ml/README.md)
 - [Guide d'utilisation](docs/guide-utilisateur.md)
 - [Documentation technique](docs/documentation-technique.md) : bases, API, sécurité, réplication
+- [Mise en ligne](docs/mise-en-ligne.md) : serveur en HTTPS, sauvegardes, publication de l'APK
 - [Rapport de tests](docs/rapport-de-tests.md) : tests, pannes, performances

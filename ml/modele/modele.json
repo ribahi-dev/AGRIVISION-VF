@@ -1,5 +1,5 @@
 {
-  "version": "mobilenetv3-20261222",
+  "version": "mobilenetv3-20261222d",
   "classes": [
     "Pepper,_bell___Bacterial_spot",
     "Pepper,_bell___healthy",
@@ -15,9 +15,13 @@
     "Tomato___Target_Spot",
     "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
     "Tomato___Tomato_mosaic_virus",
-    "Tomato___healthy"
+    "Tomato___healthy",
+    "Olive___Aculus_olearius",
+    "Olive___Peacock_spot",
+    "Olive___healthy",
+    "Autre"
   ],
   "taille": 224,
-  "seuil": 0.6,
-  "precision_test": 0.9938
+  "seuil": 0.85,
+  "precision_test": 0.9905
 }

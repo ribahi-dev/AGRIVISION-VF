@@ -1,10 +1,11 @@
 // Navigation : présentation, puis connexion, puis application (section 8 du cahier).
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
 
+import BarreOnglets from '../composants/BarreOnglets';
+import EnTete from '../composants/EnTete';
 import Accueil from '../ecrans/Accueil';
 import Alertes from '../ecrans/Alertes';
 import CarteFoyers from '../ecrans/CarteFoyers';
@@ -27,17 +28,17 @@ const Pile = createNativeStackNavigator();
 const Onglet = createBottomTabNavigator();
 
 const theme = {
-  ...DefaultTheme,
+  ...DarkTheme,
   colors: {
-    ...DefaultTheme.colors, primary: couleurs.principal, background: couleurs.fond,
-    card: couleurs.carte, text: couleurs.texte, border: couleurs.bordure,
+    ...DarkTheme.colors, primary: couleurs.violet, background: couleurs.fond,
+    card: couleurs.fondHaut, text: couleurs.texte, border: couleurs.bordure,
   },
 };
 
 const ONGLETS = [
   ['Accueil', Accueil, 'home', 'accueil'],
-  ['Scan', Scan, 'camera', 'scan'],
   ['Historique', Historique, 'time', 'historique'],
+  ['Scan', Scan, 'scan', 'scan'],
   ['Carte', CarteFoyers, 'map', 'carte'],
   ['Profil', Profil, 'person', 'profil'],
 ];
@@ -46,14 +47,13 @@ function Onglets() {
   const t = useT();
   const nonLues = useSelector(nombreNonLues);
   return (
-    <Onglet.Navigator screenOptions={{ tabBarActiveTintColor: couleurs.principal }}>
+    <Onglet.Navigator tabBar={(props) => <BarreOnglets {...props} />}
+      screenOptions={{ headerShown: false, animation: 'fade' }}>
       {ONGLETS.map(([nom, composant, icone, cle]) => (
         <Onglet.Screen key={nom} name={nom} component={composant} options={{
           title: t(cle),
-          tabBarBadge: nom === 'Accueil' && nonLues ? nonLues : undefined,
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? icone : `${icone}-outline`} color={color} size={size} />
-          ),
+          icone,
+          badge: nom === 'Accueil' ? nonLues : 0,
         }} />
       ))}
     </Onglet.Navigator>
@@ -67,18 +67,21 @@ export default function Navigation() {
   return (
     <NavigationContainer theme={theme}>
       {/* Les écrans qui ne correspondent pas à l'état n'existent pas : impossible d'y accéder. */}
-      <Pile.Navigator screenOptions={{ headerTintColor: couleurs.principal }}>
+      <Pile.Navigator screenOptions={{
+        header: (props) => <EnTete {...props} />, headerTransparent: true,
+        animation: 'slide_from_right',
+      }}>
         {!presentationVue ? (
-          <Pile.Screen name="Presentation" component={Presentation} options={{ title: 'AgriVision' }} />
+          <Pile.Screen name="Presentation" component={Presentation} options={{ headerShown: false, title: 'AgriVision' }} />
         ) : !connecte ? (
           <>
-            <Pile.Screen name="Connexion" component={Connexion} options={{ title: t('connexion') }} />
+            <Pile.Screen name="Connexion" component={Connexion} options={{ headerShown: false, title: t('connexion'), animation: 'fade' }} />
             <Pile.Screen name="Inscription" component={Inscription} options={{ title: t('inscription') }} />
           </>
         ) : (
           <>
-            <Pile.Screen name="Onglets" component={Onglets} options={{ headerShown: false, title: t('accueil') }} />
-            <Pile.Screen name="Resultat" component={Resultat} options={{ title: t('resultat') }} />
+            <Pile.Screen name="Onglets" component={Onglets} options={{ headerShown: false, title: t('accueil'), animation: 'fade' }} />
+            <Pile.Screen name="Resultat" component={Resultat} options={{ title: t('resultat'), animation: 'fade_from_bottom' }} />
             <Pile.Screen name="Fiche" component={Fiche} options={{ title: t('fiche') }} />
             <Pile.Screen name="Signalement" component={Signalement} options={{ title: t('signalement') }} />
             <Pile.Screen name="Alertes" component={Alertes} options={{ title: t('alertes') }} />

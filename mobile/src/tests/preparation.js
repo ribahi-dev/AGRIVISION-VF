@@ -1,15 +1,20 @@
 /* global jest */
 // Remplace les fonctions du téléphone : les tests tournent sur l'ordinateur.
+jest.mock('react-native-reanimated', () => require('./reanimated'));
 jest.mock('../services/photo', () => ({
   compresser: jest.fn(async (uri) => uri),
   conserver: jest.fn(async (uri, id) => `file:///photos/${id}.jpg`),
   supprimerPhotos: jest.fn(),
   joindre: jest.fn(async (formulaire) => formulaire.append('image', 'photo')),
 }));
+jest.mock('../services/diagnosticLocal', () => ({
+  diagnostiquerSurTelephone: jest.fn(async () => null),
+}));
 jest.mock('../services/position', () => ({
   maPosition: jest.fn(async () => ({ latitude: 33.5, longitude: -7.6 })),
   positionConnue: jest.fn(async () => null),
 }));
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../services/uuid', () => {
   let n = 0;
   return { nouvelIdentifiant: () => `id-${(n += 1)}` };

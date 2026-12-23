@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["ma.agrivision.diagnostic.DiagnosticLocalModule"] }
+}

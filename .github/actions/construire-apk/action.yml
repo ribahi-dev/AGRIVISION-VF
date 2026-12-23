@@ -1,0 +1,52 @@
+name: Construire l'APK
+description: Crée le projet Android avec Expo, puis construit app-release.apk à la racine.
+inputs:
+  nom:
+    description: Nom de cette version, pour la retrouver dans le cache
+    required: true
+  processeurs:
+    description: Types de processeur, séparés par des virgules
+    required: true
+  adresse:
+    description: Adresse de l'API connue par l'APK (facultatif, voir docs/mise-en-ligne.md)
+    default: ""
+runs:
+  using: composite
+  steps:
+    # Même code, même APK : on ne le refabrique pas quand seuls les essais ou les guides changent.
+    - id: garde
+      uses: actions/cache/restore@v4
+      with:
+        path: app-release.apk
+        key: apk-${{ inputs.nom }}-${{ inputs.adresse }}-${{ hashFiles('mobile/src/**', '!mobile/src/tests/**', 'mobile/modules/**', 'mobile/assets/**', 'mobile/*.js*', 'ml/modele/**', '.github/actions/**') }}
+    - uses: actions/setup-node@v4
+      if: steps.garde.outputs.cache-hit != 'true'
+      with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+    - uses: actions/setup-java@v4
+      if: steps.garde.outputs.cache-hit != 'true'
+      with: { distribution: temurin, java-version: 17 }
+    - name: Créer le projet Android
+      if: steps.garde.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: mobile
+      run: npm ci && npx expo prebuild --platform android --no-install
+    - name: Construire
+      if: steps.garde.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: mobile/android
+      env: { EXPO_PUBLIC_API_URL: "${{ inputs.adresse }}" }
+      run: |
+        # Le dépôt des plugins Gradle est parfois indisponible quelques minutes : on réessaie ce
+        # téléchargement seul. Une vraie erreur de construction, elle, arrête tout de suite.
+        for essai in 1 2 3 4; do
+          ./gradlew help --no-daemon --console=plain -q && break
+          [ "$essai" = 4 ] && exit 1
+          sleep $((essai * 60))
+        done
+        ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=${{ inputs.processeurs }}
+        cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE"
+    - uses: actions/cache/save@v4
+      if: steps.garde.outputs.cache-hit != 'true'
+      with:
+        path: app-release.apk
+        key: ${{ steps.garde.outputs.cache-primary-key }}

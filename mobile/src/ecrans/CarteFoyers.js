@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { listerMaladies } from '../api/routes';
-import { Attente, Bouton, Choix, Erreur, Pastille, Texte } from '../composants/base';
+import { Bouton, BoutonIcone, Choix, Erreur, Pastille, Texte } from '../composants/base';
 import Carte from '../composants/Carte';
+import { Entree, VerreFlou } from '../composants/Verre';
 import { CASABLANCA } from '../config';
 import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
 import { maPosition } from '../services/position';
+import { useNoms } from '../services/useNoms';
 import { chargerFoyers, deciderFoyer } from '../store/foyers';
-import { couleurs, espace, rayon, styleStatut } from '../theme';
+import { couleurs, espace, HAUTEUR_BARRE, rayon, styleStatut } from '../theme';
 
 const RAYON_KM = 50;
 
@@ -19,6 +22,7 @@ function DetailFoyer({ foyer, avecDistance, onFermer }) {
   const langue = useLangue();
   const dispatch = useDispatch();
   const role = useSelector((e) => e.session.utilisateur.role);
+  const { nomMaladie } = useNoms();
   const [charge, setCharge] = useState(null);
   const [erreur, setErreur] = useState(null);
 
@@ -32,9 +36,12 @@ function DetailFoyer({ foyer, avecDistance, onFermer }) {
   }
 
   return (
-    <ScrollView style={styles.panneau} contentContainerStyle={styles.detail}>
-      <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
-      <Texte type="sousTitre">{foyer.maladie.nom}</Texte>
+    <ScrollView style={styles.defile} contentContainerStyle={styles.detail}>
+      <View style={styles.entete}>
+        <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
+        <BoutonIcone icone="close" libelle={t('fermer')} onPress={onFermer} />
+      </View>
+      <Texte type="sousTitre">{nomMaladie(foyer.maladie)}</Texte>
       <Texte type="petit">
         {avecDistance
           && `${t('aDistance', { distance: formaterDistance(foyer.distance_m, langue) })} · `}
@@ -44,16 +51,19 @@ function DetailFoyer({ foyer, avecDistance, onFermer }) {
       {!!foyer.commentaire && <Texte>{foyer.commentaire}</Texte>}
       <Erreur erreur={erreur} />
       {role !== 'agriculteur' && (
-        <>
+        <View style={styles.boutons}>
           {foyer.statut !== 'confirme' && (
-            <Bouton icone="checkmark" titre={t('confirmer')} charge={charge === 'confirme'}
-              onPress={() => decider('confirme')} />
+            <View style={styles.large}>
+              <Bouton icone="checkmark" titre={t('confirmer')} charge={charge === 'confirme'}
+                onPress={() => decider('confirme')} />
+            </View>
           )}
-          <Bouton variante="danger" icone="close" titre={t('rejeter')} charge={charge === 'rejete'}
-            onPress={() => decider('rejete')} />
-        </>
+          <View style={styles.moitie}>
+            <Bouton variante="danger" titre={t('rejeter')} charge={charge === 'rejete'}
+              onPress={() => decider('rejete')} />
+          </View>
+        </View>
       )}
-      <Bouton variante="ligne" titre={t('fermer')} onPress={onFermer} />
     </ScrollView>
   );
 }
@@ -63,6 +73,7 @@ export default function CarteFoyers({ route }) {
   const langue = useLangue();
   const dispatch = useDispatch();
   const visible = useIsFocused();
+  const { top, bottom } = useSafeAreaInsets();
   const { foyers, chargement, erreur } = useSelector((e) => e.foyers);
   const { latitude, longitude } = useSelector((e) => e.session.utilisateur);
   const demande = route.params?.position; // foyer ouvert depuis une alerte
@@ -110,44 +121,48 @@ export default function CarteFoyers({ route }) {
     : t('aucunFoyer', { rayon: RAYON_KM });
   return (
     <View style={styles.plein}>
-      <View style={styles.filtres}>
-        <Choix options={filtres} valeur={maladieId} onChange={setMaladieId} />
+      <Carte donnees={{ centre, marque: centre, rayonKm: RAYON_KM, foyers, zoom: demande ? 13 : 9 }}
+        onFoyer={setChoisi} onCentre={suivre} margeHaut={top + 76} />
+      <View pointerEvents="box-none" style={[styles.haut, { paddingTop: top + espace.s }]}>
+        <VerreFlou style={styles.filtres}>
+          <Choix options={filtres} valeur={maladieId} onChange={setMaladieId} />
+        </VerreFlou>
         <Erreur erreur={erreurPosition ?? erreur} onReessayer={erreur && chercher} />
       </View>
-      <Carte donnees={{ centre, marque: centre, rayonKm: RAYON_KM, foyers, zoom: demande ? 13 : 10 }}
-        onFoyer={setChoisi} onCentre={suivre} />
-      {foyer ? (
-        // Depuis une alerte, la carte est centrée sur le foyer : la distance vaudrait 0.
-        <DetailFoyer key={foyer.id} foyer={foyer} avecDistance={centre !== demande}
-          onFermer={() => setChoisi(null)} />
-      ) : (
-        <View style={styles.bas}>
-          {chargement ? <Attente /> : !erreur && <Texte style={styles.compte}>{compte}</Texte>}
-          <View style={styles.boutons}>
-            <View style={styles.moitie}>
-              <Bouton variante="ligne" icone="locate" titre={t('maPosition')} onPress={allerAMaPosition} />
-            </View>
-            <View style={styles.moitie}>
-              <Bouton variante="ligne" icone="search" titre={t('chercherIci')}
+      <Entree key={foyer?.id ?? 'resume'}
+        pointerEvents="box-none" style={[styles.bas, { bottom: bottom + HAUTEUR_BARRE + espace.l }]}>
+        <VerreFlou style={styles.panneau}>
+          {foyer ? (
+            // Depuis une alerte, la carte est centrée sur le foyer : la distance vaudrait 0.
+            <DetailFoyer foyer={foyer} avecDistance={centre !== demande} onFermer={() => setChoisi(null)} />
+          ) : (
+            <View style={styles.resume}>
+              <View style={styles.moitie}>
+                <Texte poids={600}>{t('autourDeVous')}</Texte>
+                <Texte type="petit">{chargement ? '…' : erreur ? '–' : compte}</Texte>
+              </View>
+              <BoutonIcone icone="search" libelle={t('chercherIci')}
                 onPress={() => setCentre({ ...vue.current })} />
+              <BoutonIcone icone="locate" libelle={t('maPosition')} onPress={allerAMaPosition} />
             </View>
-          </View>
-        </View>
-      )}
+          )}
+        </VerreFlou>
+      </Entree>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   plein: { flex: 1, backgroundColor: couleurs.fond },
-  filtres: { paddingHorizontal: espace.m, paddingVertical: espace.xs, gap: espace.s },
-  panneau: {
-    maxHeight: '55%', flexGrow: 0, backgroundColor: couleurs.carte,
-    borderTopStartRadius: rayon.m, borderTopEndRadius: rayon.m,
-  },
-  detail: { padding: espace.m, gap: espace.s },
-  bas: { padding: espace.m, gap: espace.s },
-  compte: { textAlign: 'center' },
-  boutons: { flexDirection: 'row', gap: espace.s },
+  haut: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: espace.m, gap: espace.s },
+  filtres: { paddingHorizontal: espace.s, paddingVertical: 6 },
+  bas: { position: 'absolute', start: espace.m, end: espace.m, alignItems: 'center' },
+  panneau: { width: '100%', maxWidth: 480, borderRadius: rayon.l },
+  resume: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: espace.m },
+  defile: { maxHeight: 340, flexGrow: 0 },
+  detail: { padding: espace.m + 4, gap: 10 },
+  entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  boutons: { flexDirection: 'row', gap: 10, marginTop: espace.xs },
+  large: { flex: 1.7 },
   moitie: { flex: 1 },
 });

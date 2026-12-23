@@ -57,8 +57,9 @@ class TestDiagnostics(TestApi):
         }
         resultat = ia.predire(Image.new("RGB", (640, 480), "green"), classes)
         self.assertNotEqual(resultat.version, ia.VERSION_SIMULATION)
-        self.assertEqual(set(resultat.scores), classes)
+        self.assertEqual(set(resultat.scores), classes | {ia.AUTRE})
         self.assertAlmostEqual(sum(resultat.scores.values()), 1, places=2)
+        self.assertIsNone(resultat.code_classe)  # un fond vert uni n'est pas une plante
         reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
         self.assertFalse(reponse["simulation"])
 
@@ -123,5 +124,5 @@ class TestFiches(TestApi):
         with patch("core.fiches.cache", side_effect=PanneRedis):
             fiche = omar.get(url).json()
         self.assertEqual((fiche["langue"], fiche["source"]), ("ar", "mongodb"))
-        self.assertEqual(len(omar.get("/api/diseases").json()), 12)
+        self.assertEqual(len(omar.get("/api/diseases").json()), 14)
         self.assertEqual(omar.get("/api/diseases/999999").status_code, 404)
