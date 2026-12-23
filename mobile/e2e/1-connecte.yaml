@@ -1,0 +1,69 @@
+# Parcours d'un agriculteur, avec le vrai serveur.
+appId: ma.agrivision.app
+---
+- launchApp: { clearState: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Scannez", timeout: 60000 }
+- takeScreenshot: 01-presentation
+- tapOn: "Continuer"
+- tapOn: "Continuer"
+- tapOn: "Commencer"
+# L'émulateur voit le PC à l'adresse 10.0.2.2.
+- scrollUntilVisible: { element: "Serveur" }
+- tapOn: "Serveur"
+- scrollUntilVisible: { element: "Enregistrer" }
+- tapOn: { id: "serveur" }
+- eraseText: 60
+- inputText: "10.0.2.2:8000"
+- hideKeyboard
+- scrollUntilVisible: { element: "Enregistrer" }
+- tapOn: "Enregistrer"
+- extendedWaitUntil: { visible: "Serveur connecté.", timeout: 20000 }
+- takeScreenshot: 02-serveur
+- scrollUntilVisible: { element: "Créer un compte", direction: UP }
+- tapOn: "Créer un compte"
+- extendedWaitUntil: { visible: "Créer mon compte", timeout: 10000 }
+- tapOn: { id: "nom" }
+- inputText: "Amina"
+- tapOn: { id: "email" }
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: { id: "mot_de_passe" }
+- inputText: "Feuille-Verte-2027"
+- hideKeyboard
+- takeScreenshot: 03-inscription
+- scrollUntilVisible: { element: "Créer mon compte" }
+- tapOn: "Créer mon compte"
+- extendedWaitUntil: { visible: "Bonjour Amina", timeout: 30000 }
+- takeScreenshot: 04-accueil
+- tapOn: "Scanner"
+- extendedWaitUntil: { visible: "Choisir dans la galerie", timeout: 15000 }
+- takeScreenshot: 05-scan
+- runFlow: choisir-photo.yaml
+- extendedWaitUntil: { visible: "Plante malade", timeout: 60000 }
+- waitForAnimationToEnd
+- takeScreenshot: 06-resultat
+- assertNotVisible: "Avis provisoire.*"
+- scrollUntilVisible: { element: "Voir la fiche et les conseils" }
+- tapOn: "Voir la fiche et les conseils"
+- extendedWaitUntil: { visible: "Symptômes", timeout: 15000 }
+- takeScreenshot: 07-fiche
+- tapOn: "Retour"
+- scrollUntilVisible: { element: "Signaler ce foyer" }
+- tapOn: "Signaler ce foyer"
+- extendedWaitUntil: { visible: "Position du foyer", timeout: 15000 }
+- tapOn: { point: "40%,45%" } # le GPS de l'émulateur ne répond pas : on touche la carte
+- extendedWaitUntil: { notVisible: "Indiquez la position du foyer.", timeout: 10000 }
+- takeScreenshot: 08-signalement
+- scrollUntilVisible: { element: "Envoyer le signalement" }
+- tapOn: "Envoyer le signalement"
+- extendedWaitUntil: { visible: "Signalement envoyé.*", timeout: 20000 }
+- tapOn: "Carte"
+- extendedWaitUntil: { visible: ".*foyer\\(s\\) dans un rayon.*", timeout: 20000 }
+- waitForAnimationToEnd
+- takeScreenshot: 09-carte
+- tapOn: "Historique"
+- extendedWaitUntil: { visible: "Mildiou de la tomate.*", timeout: 15000 }
+- takeScreenshot: 10-historique
+- tapOn: "Profil"
+- extendedWaitUntil: { visible: "Se déconnecter", timeout: 15000 }
+- takeScreenshot: 11-profil
