@@ -9,10 +9,13 @@ import { BoutonIcone, Ecran, Erreur, Texte, TitrePartie, Vide } from '../composa
 import { Halo } from '../composants/Fond';
 import LigneAlerte from '../composants/LigneAlerte';
 import LigneDiagnostic from '../composants/LigneDiagnostic';
+import LigneSuivi from '../composants/LigneSuivi';
+import MeteoPlantes from '../composants/MeteoPlantes';
 import { Entree, Tactile, Verre } from '../composants/Verre';
 import { useLangue, useT } from '../i18n';
 import { chargerAlertes, lireAlerte, nombreNonLues } from '../store/foyers';
 import { preparerHorsLigne, synchroniser } from '../store/historique';
+import { chargerSuivis } from '../store/suivis';
 import { couleurs, degrades, espace, rayon, voile } from '../theme';
 
 /** Grande tuile : l'action principale de l'application. */
@@ -56,6 +59,10 @@ export default function Accueil({ navigation }) {
   const { liste, chargement, erreur } = useSelector((e) => e.historique);
   const { alertes } = useSelector((e) => e.foyers);
   const nonLues = useSelector(nombreNonLues);
+  const suivis = useSelector((e) => e.suivis.plantes);
+  // Les contrôles les plus urgents d'abord.
+  const aSuivre = liste.filter((d) => suivis[d.id] && !suivis[d.id].guerie)
+    .sort((a, b) => suivis[a.id].controle.localeCompare(suivis[b.id].controle));
   const agriculteur = utilisateur.role === 'agriculteur';
   const zone = utilisateur.latitude != null;
 
@@ -66,6 +73,7 @@ export default function Accueil({ navigation }) {
   // À chaque retour sur l'accueil : envoi des photos en attente et nouvelles alertes.
   useFocusEffect(actualiser);
   useEffect(() => { dispatch(preparerHorsLigne()); }, [dispatch, langue]);
+  useEffect(() => { dispatch(chargerSuivis()); }, [dispatch]);
 
   return (
     <Ecran onglet rafraichissement={
@@ -106,7 +114,22 @@ export default function Accueil({ navigation }) {
             onPress={() => navigation.navigate('Zone')} />
         </Entree>
       )}
+      {agriculteur && zone && (
+        <Entree rang={3}>
+          <MeteoPlantes latitude={utilisateur.latitude} longitude={utilisateur.longitude} />
+        </Entree>
+      )}
       <Erreur erreur={erreur} onReessayer={actualiser} />
+
+      {aSuivre.length > 0 && (
+        <Entree rang={3} style={styles.groupe}>
+          <TitrePartie titre={t('plantesASuivre')} />
+          {aSuivre.slice(0, 3).map((d) => (
+            <LigneSuivi key={d.id} diagnostic={d} suivi={suivis[d.id]}
+              onPress={() => navigation.navigate('Resultat', { id: d.id })} />
+          ))}
+        </Entree>
+      )}
 
       {agriculteur && alertes.length > 0 && (
         <Entree rang={4} style={styles.groupe}>

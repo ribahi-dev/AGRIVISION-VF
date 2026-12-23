@@ -53,6 +53,12 @@ export const styleResultat = {
   en_attente: modele(couleurs.neutre, 'time'),
 };
 
+export const styleRisque = {
+  faible: modele(couleurs.saine, 'shield-checkmark'),
+  moyen: modele(couleurs.doute, 'eye'),
+  eleve: modele(couleurs.malade, 'warning'),
+};
+
 export const styleStatut = {
   en_attente: modele(couleurs.doute, 'help-circle'),
   confirme: modele(couleurs.malade, 'alert-circle'),
