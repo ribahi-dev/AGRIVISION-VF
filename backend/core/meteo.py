@@ -21,6 +21,7 @@ TEMPERATURE_MIN = 10
 HUMIDITE_MIN = 90
 HEURES_HUMIDES_MIN = 6
 
+
 def _telecharger(latitude, longitude):
     adresse = settings.METEO_URL + "?" + urllib.parse.urlencode({
         "latitude": latitude, "longitude": longitude,
@@ -30,6 +31,7 @@ def _telecharger(latitude, longitude):
     })
     with urllib.request.urlopen(adresse, timeout=settings.METEO_DELAI) as reponse:
         return json.load(reponse)["hourly"]
+
 
 def resumer_jours(heures):
     """Passe des valeurs heure par heure à une ligne par jour."""
@@ -53,12 +55,14 @@ def resumer_jours(heures):
                       and j["humides"] >= HEURES_HUMIDES_MIN),
     } for date, j in jours.items()]
 
+
 def niveau_mildiou(jours):
     """« eleve » : deux jours favorables de suite. « moyen » : un seul. « faible » : aucun."""
     favorables = [j["favorable"] for j in jours]
     if any(a and b for a, b in zip(favorables, favorables[1:], strict=False)):
         return "eleve"
     return "moyen" if any(favorables) else "faible"
+
 
 def lire_meteo(latitude, longitude):
     """Prévisions et risque pour une zone, ou None si le service ne répond pas."""

@@ -35,11 +35,16 @@ passe doit avoir 8 caractères ou plus.
 
 **Diagnostic complet.** Pour n'importe quelle plante, avec Internet : touchez *Accepter et lancer*.
 Une IA en ligne donne le nom de la plante, le problème, les causes, quoi faire et comment l'éviter. La
-réponse peut prendre jusqu'à une minute. La photo est envoyée à Google, sans votre nom ni votre position.
+réponse arrive souvent en moins de 10 secondes, et en moins d'une minute si le service est saturé. La photo est envoyée à Google, sans votre nom ni votre position.
 Regardez toujours la *certitude* et les *autres possibilités* : cette IA peut se tromper.
 Si le bouton n'apparaît pas, le diagnostic complet n'est pas activé sur votre serveur.
 
-**Signaler un foyer.** Depuis un résultat *Plante malade*, touchez *Signaler ce foyer* et corrigez la
+**Écouter les conseils.** Dans une fiche ou un diagnostic complet, touchez *Écouter les conseils*. Le
+téléphone lit le texte dans la langue de l'application. S'il n'a pas de voix arabe, ajoutez-la dans ses
+réglages. Sur iPhone, vérifiez aussi que le mode silencieux est coupé.
+
+**Signaler un foyer.** Depuis un résultat *Plante malade*, ou un diagnostic complet qui reconnaît une
+maladie de nos fiches, touchez *Signaler ce foyer* et corrigez la
 position sur la carte si besoin. Les voisins voient la position et le commentaire, jamais votre nom.
 
 **Recevoir des alertes.** Sur l'accueil ou dans *Profil*, ouvrez *Zone d'alerte*, touchez le centre de vos parcelles et
