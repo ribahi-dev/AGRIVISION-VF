@@ -24,11 +24,14 @@ const droits = {
     fiches_maladies: ["find", "insert", "update"],
     signalements: ["find", "insert", "update"],
     alertes: ["find", "update"],
+    diagnostics_complets: ["find", "insert", "update"],
   },
   agri_worker: {
     signalements: ["find", "update"],
     alertes: ["find", "insert", "update", "remove"],
     journaux_inference: ["find", "insert", "update", "remove"],
+    // Seulement pour effacer les documents d'un compte supprimé.
+    diagnostics_complets: ["find", "remove"],
   },
   agri_readonly: {
     fiches_maladies: ["find"],
@@ -86,6 +89,11 @@ const schemas = {
     },
   },
   journaux_inference: { required: ["diagnostic_id", "version", "date"] },
+  // Schéma léger : le détail suit la réponse de l'IA et peut évoluer sans migration.
+  diagnostics_complets: {
+    required: ["diagnostic_id", "utilisateur_id", "langue", "est_une_plante", "date"],
+    properties: { langue: { enum: ["fr", "ar"] }, utilisateur_id: { bsonType: "int" } },
+  },
 };
 const index = {
   fiches_maladies: [[{ maladie_id: 1, langue: 1 }, { unique: true }]],
@@ -98,6 +106,10 @@ const index = {
     [{ date: 1 }, { name: "a_traiter", partialFilterExpression: { alertes_creees: false } }],
   ],
   alertes: [[{ utilisateur_id: 1, signalement_uuid: 1 }, { unique: true }]],
+  diagnostics_complets: [
+    [{ diagnostic_id: 1, langue: 1 }, { unique: true }],
+    [{ utilisateur_id: 1, date: -1 }, {}],
+  ],
   journaux_inference: [
     [{ diagnostic_id: 1 }, { unique: true }],
     [{ date: 1 }, { expireAfterSeconds: 90 * 24 * 3600 }], // effacement après 90 jours

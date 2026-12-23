@@ -1,0 +1,15 @@
+# Caddy reçoit les téléphones en HTTPS et transmet à l'API, qui n'est pas visible d'Internet.
+# Il demande et renouvelle seul le certificat Let's Encrypt du domaine.
+{$DOMAINE} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Une photo fait 5 Mo au plus : on refuse le reste avant l'API.
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy api:8000
+}

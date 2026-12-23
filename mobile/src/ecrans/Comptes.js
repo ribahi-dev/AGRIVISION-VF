@@ -4,10 +4,11 @@ import { useSelector } from 'react-redux';
 
 import { lireErreur } from '../api/client';
 import { changerRole, listerComptes } from '../api/routes';
-import { Attente, Bouton, Champ, Choix, Ecran, Erreur, Texte, Vide } from '../composants/base';
+import { Champ, Choix, Ecran, Erreur, Squelette, Texte, Vide } from '../composants/base';
+import { Entree, Verre } from '../composants/Verre';
 import { useT } from '../i18n';
 import { useDonnees } from '../services/useDonnees';
-import { couleurs, espace, rayon } from '../theme';
+import { couleurs, voile } from '../theme';
 
 const ROLES = ['agriculteur', 'technicien', 'administrateur'];
 
@@ -32,29 +33,39 @@ export default function Comptes() {
 
   return (
     <Ecran>
-      <Champ libelle={t('rechercherCompte')} value={saisie} onChangeText={setSaisie}
+      <Champ libelle={t('rechercherCompte')} icone="search" returnKeyType="search" value={saisie} onChangeText={setSaisie}
         autoCapitalize="none" keyboardType="email-address"
         onSubmitEditing={() => setRecherche(saisie.trim())} />
-      <Bouton variante="ligne" icone="search" titre={t('rechercherCompte')}
-        onPress={() => setRecherche(saisie.trim())} />
       <Erreur erreur={erreurRole ?? erreur} onReessayer={erreur && actualiser} />
-      {charge && !donnees && <Attente />}
+      {charge && !donnees && <Squelette />}
       {donnees?.length === 0 && <Vide icone="people-outline" titre={t('aucunResultat')} />}
-      {donnees?.map((c) => (
-        <View key={c.id} style={styles.bloc}>
-          <Texte style={styles.nom}>{c.nom}</Texte>
-          <Texte type="petit">{c.email}</Texte>
+      {donnees?.map((c, rang) => (
+        <Entree key={c.id} rang={rang}>
+         <Verre style={styles.bloc}>
+          <View style={styles.ligne}>
+            <View style={styles.avatar}><Texte poids={700}>{c.nom.slice(0, 1).toUpperCase()}</Texte></View>
+            <View style={styles.souple}>
+              <Texte poids={600} numberOfLines={1}>{c.nom}</Texte>
+              <Texte type="petit" numberOfLines={1}>{c.email}</Texte>
+            </View>
+          </View>
           {c.id === moi ? <Texte type="petit">{t(`role_${c.role}`)}</Texte> : (
             <Choix valeur={c.role} onChange={(role) => role !== c.role && changer(c.id, role)}
               options={ROLES.map((r) => ({ valeur: r, titre: t(`role_${r}`) }))} />
           )}
-        </View>
+         </Verre>
+        </Entree>
       ))}
     </Ecran>
   );
 }
 
 const styles = StyleSheet.create({
-  bloc: { padding: espace.m, backgroundColor: couleurs.carte, borderRadius: rayon.m },
-  nom: { fontWeight: '600' },
+  bloc: { gap: 12 },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  souple: { flex: 1 },
+  avatar: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: voile(couleurs.violet, 0.3), borderWidth: 1, borderColor: couleurs.bordure,
+  },
 });

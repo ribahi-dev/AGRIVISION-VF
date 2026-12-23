@@ -1,5 +1,7 @@
 import io
+import tempfile
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
@@ -8,7 +10,8 @@ from django.utils import timezone
 from PIL import Image
 from redis.exceptions import ConnectionError as PanneRedis
 
-from core.models import Diagnostic, ModeleIA, Outbox
+from core import ia
+from core.models import Culture, Diagnostic, Maladie, ModeleIA, Outbox
 
 from .base import TestApi, photo, prediction
 
@@ -35,11 +38,30 @@ class TestDiagnostics(TestApi):
         self.assertEqual(Outbox.objects.filter(type="journal_inference").count(), 3)
 
     def test_simulation_annoncee_et_stable(self):
-        a = self.client_api.post("/api/scans", {"image": photo()}).json()
-        b = self.client_api.post("/api/scans", {"image": photo()}).json()
-        if a["modele"] == "simulation":  # vrai tant qu'aucun modèle n'est installé
-            self.assertTrue(a["simulation"])
+        # Un dossier vide : c'est le cas d'un serveur sans modèle installé.
+        with tempfile.TemporaryDirectory() as vide, self.settings(MODELE_DIR=Path(vide)):
+            ia._charger.cache_clear()
+            self.addCleanup(ia._charger.cache_clear)
+            a = self.client_api.post("/api/scans", {"image": photo()}).json()
+            b = self.client_api.post("/api/scans", {"image": photo()}).json()
+        self.assertEqual(a["modele"], "simulation")
+        self.assertTrue(a["simulation"])
         self.assertEqual(a["resultat"], b["resultat"])
+
+    def test_modele_installe(self):
+        """Le modèle livré se charge et connaît exactement les classes de PostgreSQL."""
+        ia._charger.cache_clear()
+        classes = {
+            *Maladie.objects.values_list("code_classe", flat=True),
+            *Culture.objects.values_list("code_classe_saine", flat=True),
+        }
+        resultat = ia.predire(Image.new("RGB", (640, 480), "green"), classes)
+        self.assertNotEqual(resultat.version, ia.VERSION_SIMULATION)
+        self.assertEqual(set(resultat.scores), classes | {ia.AUTRE})
+        self.assertAlmostEqual(sum(resultat.scores.values()), 1, places=2)
+        self.assertIsNone(resultat.code_classe)  # un fond vert uni n'est pas une plante
+        reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
+        self.assertFalse(reponse["simulation"])
 
     def test_renvoi_sans_doublon(self):
         identifiant = str(uuid.uuid4())
@@ -102,5 +124,5 @@ class TestFiches(TestApi):
         with patch("core.fiches.cache", side_effect=PanneRedis):
             fiche = omar.get(url).json()
         self.assertEqual((fiche["langue"], fiche["source"]), ("ar", "mongodb"))
-        self.assertEqual(len(omar.get("/api/diseases").json()), 12)
+        self.assertEqual(len(omar.get("/api/diseases").json()), 14)
         self.assertEqual(omar.get("/api/diseases/999999").status_code, 404)

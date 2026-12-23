@@ -15,7 +15,8 @@ répondre sans regarder, vous avez compris.
 | `core/vues/` | Une classe par adresse : elle vérifie, lit ou écrit, puis répond |
 | `core/jetons.py` | Vérification et révocation des jetons |
 | `core/fiches.py` | Lecture d'une fiche : Redis, sinon MongoDB |
-| `core/ia.py` | Diagnostic d'une photo (simulé tant que le modèle est absent) |
+| `core/ia.py` | Diagnostic d'une photo avec le modèle de `ml/modele/` (simulé s'il est absent) |
+| `core/expert.py` | Diagnostic complet de toute plante, demandé à Gemini |
 | `core/worker.py` | Le processus de fond |
 | `core/tests/` | Les tests automatiques |
 
@@ -57,6 +58,16 @@ l'API reconnaît l'identifiant et ne crée pas de doublon.
 
 **Question.** Que se passerait-il sans transaction si le serveur s'arrêtait entre les deux écritures ?
 
+**Et les plantes inconnues ?** `DiagnosticComplet` envoie la photo à Gemini. `expert.py` contient :
+
+- `CONSIGNE` : ce qu'on demande, dont « n'invente rien » et « aucune dose de pesticide » ;
+- `SCHEMA` : la forme exacte de la réponse, en JSON ;
+- `_verifier` : le contrôle de cette réponse, car une IA peut ne pas respecter le format ;
+- `diagnostiquer` : l'essai de plusieurs modèles, si le premier est saturé.
+
+**Questions.** Pourquoi la clé reste-t-elle sur le serveur et pas dans l'application ? Pourquoi garder la
+réponse dans MongoDB plutôt que dans PostgreSQL ?
+
 ## 5. Pourquoi une table `outbox` ?
 
 Une transaction PostgreSQL ne couvre pas MongoDB ni Redis. Si on écrivait directement dans les
@@ -97,7 +108,7 @@ Si Redis perd tout, `reconstruire_redis()` recrée les copies.
 
 | Compte | PostgreSQL | MongoDB | Redis |
 | --- | --- | --- | --- |
-| API | Lire et écrire, sans créer de table | Fiches, signalements, alertes | Cache, jetons, tentatives ; `geo:foyers` en lecture |
+| API | Lire et écrire, sans créer de table | Fiches, signalements, alertes, diagnostics complets | Cache, jetons, tentatives ; `geo:foyers` en lecture |
 | Worker | Zones d'alerte et outbox, pas les emails | Signalements, alertes, journaux | `geo:*`, `foyers:dates` |
 | Lecture seule | Colonnes non personnelles | Lecture | – |
 

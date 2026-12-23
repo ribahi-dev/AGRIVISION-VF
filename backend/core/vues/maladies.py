@@ -22,7 +22,7 @@ class Maladies(APIView):
         maladies = Maladie.objects.select_related("culture").order_by("culture__nom", "nom")
         return Response([
             {"id": m.id, "nom": noms.get(m.id, m.nom), "culture_id": m.culture_id,
-             "culture": m.culture.nom}
+             "culture": m.culture.nom, "code_classe": m.code_classe}
             for m in maladies
         ])
 

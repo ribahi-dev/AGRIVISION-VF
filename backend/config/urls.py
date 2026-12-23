@@ -14,6 +14,7 @@ urlpatterns = [
     path("api/scans", diagnostics.Diagnostics.as_view()),
     path("api/scans/<uuid:id>", diagnostics.DetailDiagnostic.as_view()),
     path("api/scans/<uuid:id>/image", diagnostics.ImageDiagnostic.as_view()),
+    path("api/scans/<uuid:id>/complet", diagnostics.DiagnosticComplet.as_view()),
     path("api/diseases", maladies.Maladies.as_view()),
     path("api/diseases/<int:id>", maladies.DetailMaladie.as_view()),
     path("api/reports", signalements.Signalements.as_view()),

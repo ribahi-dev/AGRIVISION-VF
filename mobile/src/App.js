@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,11 +11,13 @@ import { creerStore } from './store';
 import { chargerHistorique } from './store/historique';
 import { chargerPreferences } from './store/preferences';
 import { restaurerSession } from './store/session';
+import { FICHIERS_POLICES } from './polices';
 
 const store = creerStore();
 
 function Demarrage() {
   const dispatch = useDispatch();
+  const [policesPretes, erreurPolices] = useFonts(FICHIERS_POLICES);
   const pret = useSelector((e) => e.session.prete && e.preferences.pretes);
   const utilisateurId = useSelector((e) => e.session.utilisateur?.id);
   const langue = useSelector((e) => e.preferences.langue);
@@ -29,7 +32,8 @@ function Demarrage() {
     if (utilisateurId) dispatch(chargerHistorique());
   }, [dispatch, utilisateurId]);
 
-  return pret ? <Navigation /> : <Attente />;
+  // Si une police manque, la police du téléphone prend le relais.
+  return pret && (policesPretes || erreurPolices) ? <Navigation /> : <Attente />;
 }
 
 export default function App() {
@@ -37,7 +41,7 @@ export default function App() {
     <Provider store={store}>
       <SafeAreaProvider>
         <Demarrage />
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
       </SafeAreaProvider>
     </Provider>
   );
