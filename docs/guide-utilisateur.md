@@ -28,7 +28,7 @@ passe doit avoir 8 caractères ou plus.
 | --- | --- |
 | Plante malade | Lire la fiche et les conseils, puis signaler le foyer si vous le souhaitez |
 | Aucune maladie détectée | Continuer à surveiller les plants |
-| Résultat incertain | Lancer le diagnostic complet, ou reprendre la photo, plus près et mieux éclairée |
+| Résultat incertain | Ouvrir les maladies à comparer, lancer le diagnostic complet, ou reprendre la photo, plus près et mieux éclairée |
 | Avis provisoire | Il n'y a pas de réseau : le téléphone a répondu seul. Le serveur vérifiera la photo quand vous rouvrirez l'accueil avec du réseau |
 | En attente d'envoi | Pas de réseau, et le téléphone n'a pas pu répondre seul : la photo partira plus tard |
 | Résultat simulé | Le modèle d'IA n'est pas installé sur le serveur : ne pas en tenir compte |

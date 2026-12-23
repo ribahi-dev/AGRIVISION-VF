@@ -42,7 +42,9 @@ POIDS = ("https://github.com/huggingface/pytorch-image-models/releases/download/
          "v0.1-weights/mobilenetv3_large_100_ra-f55367f5.pth")
 SEUIL_MINIMUM = 0.5
 PRECISION_VOULUE = 0.99  # sur les photos de laboratoire
-PRECISION_WEB = 0.85  # sur les photos d'Internet, bien plus difficiles
+# Sur les photos d'Internet, bien plus difficiles. Exiger plus rendrait l'application muette :
+# elle montre donc aussi les autres maladies possibles.
+PRECISION_WEB = 0.75
 
 
 # ── Données ──────────────────────────────────────────────────────────────────
@@ -273,6 +275,8 @@ def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
     web, y_web = fonds["web"]
     connues = y_web != n - 1  # photos d'Internet de tomate, pomme de terre et poivron
     repond, juste_web = donne_reponse(web, seuil), web.argmax(1) == y_web
+    trois = web[:, :-1].argsort(1)[:, -3:]  # sans « Autre »
+    parmi_trois = (trois == y_web[:, None]).any(1)[connues].mean()
     malades_web = connues & ~saines[y_web]
 
     def justes(q, vraies):
@@ -290,6 +294,7 @@ def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
         "| Mesure sur des photos jamais vues | Valeur |", "| --- | --- |",
         f"| Photos de tomate, pomme de terre et poivron | {connues.sum()} |",
         f"| Bonne maladie en première position | {100 * juste_web[connues].mean():.0f} % |",
+        f"| Bonne réponse parmi les trois plus probables | {100 * parmi_trois:.0f} % |",
         f"| L'application donne une réponse | {100 * repond[connues].mean():.0f} % |",
         f"| ... et cette réponse est juste | {100 * juste_web[connues & repond].mean():.0f} % |",
         (f"| Plantes malades annoncées saines | {int((malades_web & repond & saines[web.argmax(1)]).sum())}"
@@ -364,6 +369,8 @@ def main():
     options.add_argument("--sortie", type=Path, default=Path(__file__).parent / "modele")
     options.add_argument("--epoques", type=int, default=8)
     options.add_argument("--photos", type=int, default=14000, help="photos par époque")
+    options.add_argument("--poids", type=Path,
+                         help="refaire les mesures d'un modele.pt, sans réapprendre")
     options.add_argument("--workers", type=int, default=2)
     o = options.parse_args()
     torch.manual_seed(2027)
@@ -377,7 +384,10 @@ def main():
 
     modele = creer_modele(len(classes)).to(appareil)
     autre = len(classes) - 1
-    modele = entrainer(modele, parties["train"], web["train"], autre, o, appareil)
+    if o.poids:
+        modele.load_state_dict(torch.load(o.poids, map_location=appareil, weights_only=True))
+    else:
+        modele = entrainer(modele, parties["train"], web["train"], autre, o, appareil)
     o.sortie.mkdir(parents=True, exist_ok=True)
     torch.save(modele.state_dict(), o.sortie / "modele.pt")
     seuil = choisir_seuil(probabilites(modele, parties["val"], appareil, o.workers),

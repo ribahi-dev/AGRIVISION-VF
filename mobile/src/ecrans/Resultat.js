@@ -7,6 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import Anneau from '../composants/Anneau';
 import { Bouton, Ecran, Message, Pastille, Texte, Vide } from '../composants/base';
 import DiagnosticComplet from '../composants/DiagnosticComplet';
+import MaladiesPossibles from '../composants/MaladiesPossibles';
 import { cleResultat } from '../composants/LigneDiagnostic';
 import PlanAction from '../composants/PlanAction';
 import { Entree, Verre } from '../composants/Verre';
@@ -74,6 +75,13 @@ export default function Resultat({ route, navigation }) {
               </View>
             )}
           </Verre>
+        </Entree>
+      )}
+
+      {vu.possibles?.length > 0 && !(relais && d.complet) && (
+        <Entree rang={2}>
+          <MaladiesPossibles maladies={vu.possibles}
+            onFiche={(id) => navigation.navigate('Fiche', { id })} />
         </Entree>
       )}
 

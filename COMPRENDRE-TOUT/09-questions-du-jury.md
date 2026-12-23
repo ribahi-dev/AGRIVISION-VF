@@ -112,19 +112,23 @@ L'ORM et les requêtes paramétrées séparent le code des données. Pour MongoD
 
 **Quelle est la précision ?**
 
-99,05 % sur 3 805 photos jamais vues. **Ajoutez tout de suite :** ce sont des photos de laboratoire ; la précision dans un champ n'est pas mesurée et sera plus faible.
+98,71 % sur 3 805 photos de laboratoire jamais vues. **Ajoutez tout de suite :** sur 200 photos trouvées sur Internet, 54 % en première position et 86 % parmi les trois premières. C'est ce second chiffre qui ressemble à la réalité.
 
 **99 %, n'est-ce pas suspect ?**
 
 Bonne question. PlantVillage est facile : une feuille, un fond uni. Nous avons évité deux pièges : les photos d'une même feuille restent ensemble, et le fond est changé pour une partie des photos.
 
-**Pourquoi un seuil de 0,85 ?**
+**Comment avez-vous amélioré le modèle ?**
 
-C'est le minimum que nous avons imposé, et il donne déjà 99 % de bonnes réponses sur la validation. En ajoutant l'olivier, le modèle refusait moins bien les autres plantes ; nous l'avons donc relevé de 0,80 à 0,85.
+En testant avec des photos de Google, il répondait presque toujours « incertain ». Nous avons ajouté de vraies photos (collection PlantDoc) à l'apprentissage. La bonne réponse en premier est passée de 25,5 % à 54 %, sur des photos mises de côté. En échange, il perd 0,3 point en laboratoire.
+
+**Pourquoi un seuil de 0,75 ?**
+
+C'est le plus petit seuil qui donne 99 % de bonnes réponses en laboratoire et 75 % sur Internet, sur la partie validation. Sous le seuil, l'application montre les maladies les plus probables à comparer.
 
 **Que répond-il devant un pommier ?**
 
-Normalement « incertain ». Mais 12 % des feuilles d'espèces inconnues reçoivent encore une réponse fausse. C'est pourquoi l'application permet de vérifier avec Gemini et affiche toujours un avertissement.
+Normalement « incertain ». Mais 16 % des feuilles d'espèces inconnues, photographiées en laboratoire, reçoivent encore une réponse fausse (2,5 % sur les photos d'Internet). C'est pourquoi l'application permet de vérifier avec Gemini et affiche toujours un avertissement.
 
 **Pourquoi garder votre modèle si Gemini existe ?**
 
@@ -136,11 +140,19 @@ Sur notre petit essai, 8 bons résultats sur 11. Il s'est trompé en se disant t
 
 **Quelle est l'erreur la plus grave ?**
 
-Annoncer saine une plante malade. Sur le test : 5 sur 3 213, toutes sous le seuil, donc affichées « incertain ».
+Annoncer saine une plante malade. Sur le test : 4 sur 3 213 en laboratoire, et 0 sur 176 sur les photos d'Internet.
 
 **Avez-vous le droit d'utiliser ces photos ?**
 
-PlantVillage est une collection publique, que nous citons. Les photos d'olivier n'ont **aucune licence indiquée** : nous citons les auteurs et ne les publions pas. Il faudrait leur accord avant un usage autre que ce projet d'études.
+PlantVillage est une collection publique, que nous citons. PlantDoc est sous licence CC BY 4.0 : on peut l'utiliser en citant les auteurs. Les photos d'olivier n'ont **aucune licence indiquée** : nous citons les auteurs et ne les publions pas. Il faudrait leur accord avant un usage autre que ce projet d'études.
+
+**Et après le diagnostic ?**
+
+L'application propose un plan d'action à cocher, rappelle le contrôle 7 jours plus tard, et montre sur la carte le risque autour du champ. Elle annonce aussi les jours favorables au mildiou, avant que la maladie n'apparaisse.
+
+**D'où vient le risque météo ?**
+
+Des critères de Hutton : deux jours de suite à 10 °C ou plus, avec au moins 6 heures très humides. Ils ont été établis au Royaume-Uni pour la pomme de terre. Leur valeur au Maroc n'est pas vérifiée : c'est une aide à la vigilance.
 
 ## Sécurité et vie privée
 

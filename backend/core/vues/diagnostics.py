@@ -61,6 +61,7 @@ def en_json(d):
         "maladie": d.maladie and {"id": d.maladie_id, "nom": d.maladie.nom},
         "culture": (d.maladie.culture.nom if d.maladie else d.culture and d.culture.nom),
         "confiance": round(d.confiance, 4),
+        "possibles": d.possibles,
         "latitude": d.latitude,
         "longitude": d.longitude,
         "date": d.date.isoformat(),
@@ -161,6 +162,8 @@ class Diagnostics(APIView):
                     id=identifiant, utilisateur=request.user, resultat=resultat,
                     maladie=maladie, culture=culture, modele=modele, chemin_image=chemin,
                     confiance=prediction.confiance, latitude=d.get("latitude"),
+                    possibles=[{"id": maladies[c].id, "nom": maladies[c].nom}
+                               for c in prediction.possibles if c in maladies],
                     longitude=d.get("longitude"),
                     date=min(d.get("date") or timezone.now(), timezone.now()),
                 )

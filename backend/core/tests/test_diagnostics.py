@@ -63,6 +63,21 @@ class TestDiagnostics(TestApi):
         reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
         self.assertFalse(reponse["simulation"])
 
+    def test_maladies_a_comparer(self):
+        scores = {"Tomato___Early_blight": 0.4, "Tomato___Late_blight": 0.35,
+                  "Tomato___healthy": 0.2, "Tomato___Leaf_Mold": 0.04, ia.AUTRE: 0.01}
+        attendu = ["Tomato___Early_blight", "Tomato___Late_blight"]
+        self.assertEqual(ia.autres_possibles(scores, None), attendu)
+        self.assertEqual(ia.autres_possibles(scores, attendu[0]), attendu[1:])
+        self.assertEqual(ia.autres_possibles(scores | {ia.AUTRE: 0.5}, None), [])
+
+        hesitant = prediction(None)
+        hesitant.possibles = attendu
+        with patch("core.vues.diagnostics.ia.predire", return_value=hesitant):
+            reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
+        noms = [Maladie.objects.get(code_classe=c).nom for c in attendu]
+        self.assertEqual([m["nom"] for m in reponse["possibles"]], noms)
+
     def test_renvoi_sans_doublon(self):
         identifiant = str(uuid.uuid4())
         self.assertEqual(self.envoyer(None, id=identifiant).status_code, 201)

@@ -86,6 +86,15 @@ describe('écran Résultat', () => {
     expect(screen.getByText(fr.completLancer)).toBeTruthy();
   });
 
+  it('un résultat incertain propose des maladies à comparer', async () => {
+    await afficherResultat({
+      ...malade, resultat: 'incertain', maladie: null, culture: null,
+      possibles: [{ id: 7, nom: 'Alternariose' }],
+    });
+    await fireEvent.press(await screen.findByLabelText('Alternariose'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Fiche', { id: 7 });
+  });
+
   it('annonce clairement un résultat simulé', async () => {
     await afficherResultat({ ...malade, simulation: true });
     expect(screen.getByText(fr.simulation)).toBeTruthy();

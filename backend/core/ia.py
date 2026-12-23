@@ -5,7 +5,7 @@ absent, le résultat est SIMULÉ : l'application peut avancer, et chaque répons
 """
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
@@ -14,6 +14,7 @@ from PIL import Image
 
 VERSION_SIMULATION = "simulation"
 AUTRE = "Autre"  # classe des photos que le modèle ne sait pas analyser
+NOMBRE_POSSIBLES, PROBABILITE_MIN = 3, 0.05
 
 
 @dataclass
@@ -23,6 +24,7 @@ class Prediction:
     scores: dict
     version: str
     precision_test: float | None = None
+    possibles: list = field(default_factory=list)  # autres maladies à comparer
 
 
 @lru_cache
@@ -61,6 +63,18 @@ def _simuler(image, classes):
     )
 
 
+def autres_possibles(scores, annoncee):
+    """Maladies les plus probables après celle annoncée : au plus trois.
+
+    Sur une photo de jardin, la bonne maladie est souvent la deuxième ou la troisième.
+    """
+    if max(scores, key=scores.get) == AUTRE:
+        return []  # sans doute une autre plante : nos maladies n'ont pas de sens
+    maladies = [c for c in scores if c not in (AUTRE, annoncee) and not c.endswith("___healthy")
+                and scores[c] >= PROBABILITE_MIN]
+    return sorted(maladies, key=scores.get, reverse=True)[:NOMBRE_POSSIBLES]
+
+
 def predire(image, classes_connues):
     modele = _charger()
     if modele is None:
@@ -74,10 +88,10 @@ def predire(image, classes_connues):
     meilleur = int(probabilites.argmax())
     confiance = float(probabilites[meilleur])
     code = infos["classes"][meilleur]
+    scores = {c: round(float(p), 4) for c, p in zip(infos["classes"], probabilites, strict=True)}
+    annoncee = code if confiance >= infos["seuil"] and code != AUTRE else None
+    saine = annoncee is not None and annoncee.endswith("___healthy")
     return Prediction(
-        code if confiance >= infos["seuil"] and code != AUTRE else None,
-        confiance,
-        {c: round(float(p), 4) for c, p in zip(infos["classes"], probabilites, strict=True)},
-        infos["version"],
-        infos.get("precision_test"),
+        annoncee, confiance, scores, infos["version"], infos.get("precision_test"),
+        [] if saine else autres_possibles(scores, annoncee),
     )

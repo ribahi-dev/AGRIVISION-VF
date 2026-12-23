@@ -61,6 +61,7 @@ export default {
   confiance: 'Confiance : {valeur} %',
   simulation: 'Résultat simulé : le modèle d’IA n’est pas encore installé. Ne pas en tenir compte.',
   incertainAide: 'Reprenez la photo : une seule feuille, nette, de près, en plein jour.',
+  possiblesTitre: 'Maladies à comparer', possiblesAide: 'Ces maladies se ressemblent. Ouvrez les fiches et comparez les symptômes avec votre plante.',
   attenteAide: 'La photo est enregistrée. Elle sera analysée au retour de la connexion.',
   refuseAide: 'Le serveur n’a pas pu lire cette photo. Prenez-en une autre.',
   saineAide: 'Surveillez vos plants et refaites une photo si des taches apparaissent.',

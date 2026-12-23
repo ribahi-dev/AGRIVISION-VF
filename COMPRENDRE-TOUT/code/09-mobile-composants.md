@@ -25,6 +25,11 @@ Un **composant** est une brique d'écran : un bouton, une carte, une ligne. On l
 - [mobile/src/composants/Carte.js](#f-mobile-src-composants-carte-js)
 - [mobile/src/composants/Carte.web.js](#f-mobile-src-composants-carte-web-js)
 - [mobile/src/composants/pageCarte.js](#f-mobile-src-composants-pagecarte-js)
+- [mobile/src/composants/Ecouter.js](#f-mobile-src-composants-ecouter-js)
+- [mobile/src/composants/PlanAction.js](#f-mobile-src-composants-planaction-js)
+- [mobile/src/composants/MeteoPlantes.js](#f-mobile-src-composants-meteoplantes-js)
+- [mobile/src/composants/LigneSuivi.js](#f-mobile-src-composants-lignesuivi-js)
+- [mobile/src/composants/MaladiesPossibles.js](#f-mobile-src-composants-maladiespossibles-js)
 
 <a id="f-mobile-src-composants-base-js"></a>
 
@@ -1483,204 +1488,239 @@ Styles.
 10  import { changerPreference } from '../store/preferences';
 11  import { couleurs, espace, rayon, voile } from '../theme';
 12  import { Bouton, Erreur, Message, Squelette, Texte } from './base';
-13  import { Entree, Verre } from './Verre';
+13  import PlanAction from './PlanAction';
+14  import { Entree, Tactile, Verre } from './Verre';
 ```
 
 Imports. La règle : rien ne part sans accord.
 
 ```javascript
-15  const PARTIES = [
-16    ['symptomes', 'eye', couleurs.malade],
-17    ['causes', 'bug', couleurs.doute],
-18    ['traitements', 'medkit', couleurs.saine],
-19    ['prevention', 'shield-checkmark', couleurs.cyan],
-20    ['autres_possibilites', 'git-compare', couleurs.violetClair],
-21  ];
-22  const COULEURS_ETAT = { saine: couleurs.saine, indetermine: couleurs.doute };
+16  const PARTIES = [
+17    ['symptomes', 'eye', couleurs.malade],
+18    ['causes', 'bug', couleurs.doute],
+19    ['traitements', 'medkit', couleurs.saine],
+20    ['prevention', 'shield-checkmark', couleurs.cyan],
+21    ['autres_possibilites', 'git-compare', couleurs.violetClair],
+22  ];
+23  const COULEURS_ETAT = { saine: couleurs.saine, indetermine: couleurs.doute };
 ```
 
 Les cinq parties et leurs couleurs.
 
 ```javascript
-24  function Jauge({ libelle, niveau }) {
-25    return (
-26      <View style={styles.jauge}>
-27        <Texte type="petit">{libelle}</Texte>
-28        <Texte poids={600}>{niveau}</Texte>
-29      </View>
-30    );
-31  }
+25  function Jauge({ libelle, niveau }) {
+26    return (
+27      <View style={styles.jauge}>
+28        <Texte type="petit">{libelle}</Texte>
+29        <Texte poids={600}>{niveau}</Texte>
+30      </View>
+31    );
+32  }
 ```
 
 Petite case « certitude » ou « gravité ».
 
 ```javascript
-33  function Contenu({ complet: c }) {
-34    const t = useT();
-35    if (!c.est_une_plante) {
-36      return <Message ton="doute">{`${t('pasUnePlante')} ${t('pasUnePlanteAide')}`}</Message>;
-37    }
-38    const couleur = COULEURS_ETAT[c.etat] ?? couleurs.malade;
+34  /** Une partie du diagnostic. Fermée, elle ne montre que son titre : l'écran reste court. */
+35  function Partie({ cle, icone, teinte, lignes, ouverteAuDepart }) {
+36    const t = useT();
+37    const [ouverte, setOuverte] = useState(ouverteAuDepart);
+38    return (
+39      <Verre style={styles.carte}>
+40        <Tactile onPress={() => setOuverte(!ouverte)} accessibilityLabel={t(cle)}
+41          accessibilityState={{ expanded: ouverte }} style={styles.titre}>
+42          <View style={[styles.icone, { backgroundColor: voile(teinte, 0.16) }]}>
+43            <Ionicons name={icone} size={19} color={teinte} />
+44          </View>
+45          <Texte type="sousTitre" style={styles.souple}>{t(cle)}</Texte>
+46          <Ionicons name={ouverte ? 'chevron-up' : 'chevron-down'} size={18} color={couleurs.texteDoux} />
+47        </Tactile>
+48        {ouverte && lignes.map((ligne) => (
+49          <View key={ligne} style={styles.ligne}>
+50            <View style={[styles.puce, { backgroundColor: teinte }]} />
+51            <Texte style={styles.souple}>{ligne}</Texte>
+52          </View>
+53        ))}
+54      </Verre>
+55    );
+56  }
+```
+
+Une partie qui s'ouvre et se ferme au toucher. L'écran reste court, et on lit seulement ce qui intéresse.
+
+```javascript
+58  function Contenu({ complet: c, diagnostic, onControler, onSignaler }) {
+59    const t = useT();
+60    if (!c.est_une_plante) {
+61      return <Message ton="doute">{`${t('pasUnePlante')} ${t('pasUnePlanteAide')}`}</Message>;
+62    }
 ```
 
 Si la photo ne montre pas de plante, un simple message.
 
 ```javascript
-39    return (
-40      <>
-41        <Entree>
-42          <Verre teinte={couleur} style={styles.carte}>
-43            <Texte type="petit" poids={600} style={styles.accent}>{t('complet')}</Texte>
-44            <View>
-45              <Texte type="sousTitre">{c.plante}</Texte>
-46              {c.nom_scientifique ? <Texte type="petit" style={styles.latin}>{c.nom_scientifique}</Texte> : null}
-47            </View>
-48            <Texte type="titre" style={styles.probleme}>{c.probleme}</Texte>
-49            <Texte>{c.resume}</Texte>
+63    const couleur = COULEURS_ETAT[c.etat] ?? couleurs.malade;
+64    // Pour une maladie connue de notre modèle, l'écran montre déjà le plan de sa fiche.
+65    const plan = c.etat !== 'saine' && c.traitements.length > 0 && diagnostic.resultat !== 'malade';
+66    // Notre modèle a hésité, mais l'IA en ligne a reconnu une maladie de nos fiches.
+67    const signalable = c.maladie && diagnostic.resultat === 'incertain';
+```
+
+Trois décisions : la couleur ; montrer un plan d'action ou non ; proposer le signalement ou non (seulement si Gemini a reconnu une maladie de nos fiches).
+
+```javascript
+68    return (
+69      <>
+70        <Entree>
+71          <Verre teinte={couleur} style={styles.carte}>
+72            <Texte type="petit" poids={600} style={styles.accent}>{t('complet')}</Texte>
+73            <View>
+74              <Texte type="sousTitre">{c.plante}</Texte>
+75              {c.nom_scientifique ? <Texte type="petit" style={styles.latin}>{c.nom_scientifique}</Texte> : null}
+76            </View>
+77            <Texte type="titre" style={styles.probleme}>{c.probleme}</Texte>
+78            <Texte>{c.resume}</Texte>
 ```
 
 Carte principale : plante, nom latin, problème et résumé.
 
 ```javascript
-50            <View style={styles.jauges}>
-51              <Jauge libelle={t('certitude')} niveau={t(`niveau_${c.certitude}`)} />
-52              {c.etat !== 'saine' && <Jauge libelle={t('gravite')} niveau={t(`niveau_${c.gravite}`)} />}
-53            </View>
-54          </Verre>
-55        </Entree>
+79            <View style={styles.jauges}>
+80              <Jauge libelle={t('certitude')} niveau={t(`niveau_${c.certitude}`)} />
+81              {c.etat !== 'saine' && <Jauge libelle={t('gravite')} niveau={t(`niveau_${c.gravite}`)} />}
+82            </View>
+83          </Verre>
+84        </Entree>
 ```
 
 Certitude, et gravité seulement si la plante n'est pas saine.
 
 ```javascript
-56        {PARTIES.filter(([cle]) => c[cle].length > 0).map(([cle, icone, teinte], rang) => (
-57          <Entree key={cle} rang={rang + 1}>
-58            <Verre style={styles.carte}>
-59              <View style={styles.titre}>
-60                <View style={[styles.icone, { backgroundColor: voile(teinte, 0.16) }]}>
-61                  <Ionicons name={icone} size={19} color={teinte} />
-62                </View>
-63                <Texte type="sousTitre" style={styles.souple}>{t(cle)}</Texte>
-64              </View>
+85        {plan && (
+86          <Entree rang={1}>
+87            <PlanAction id={diagnostic.id} nom={`${c.plante} : ${c.probleme}`} etapes={[...new Set(c.traitements)]}
+88              onControler={onControler} />
+89          </Entree>
+90        )}
+91        {signalable && (
+92          <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')} onPress={onSignaler} />
+93        )}
 ```
 
-Une carte par partie non vide.
+Plan d'action et bouton « Signaler ce foyer ».
 
 ```javascript
-65              {c[cle].map((ligne) => (
-66                <View key={ligne} style={styles.ligne}>
-67                  <View style={[styles.puce, { backgroundColor: teinte }]} />
-68                  <Texte style={styles.souple}>{ligne}</Texte>
-69                </View>
-70              ))}
-71            </Verre>
-72          </Entree>
-73        ))}
-74        <Texte type="petit">{t('completNote')}</Texte>
-75      </>
-76    );
-77  }
+ 94        {PARTIES.filter(([cle]) => c[cle].length > 0 && !(plan && cle === 'traitements')).map(([cle, icone, teinte], rang) => (
+ 95          <Entree key={cle} rang={rang + 2}>
+ 96            <Partie cle={cle} icone={icone} teinte={teinte} lignes={c[cle]}
+ 97              ouverteAuDepart={cle === 'symptomes' || cle === 'traitements'} />
+ 98          </Entree>
+ 99        ))}
+100        <Texte type="petit">{t('completNote')}</Texte>
+101      </>
+102    );
+103  }
 ```
 
-Les phrases de la partie, puis l'avertissement.
+Une partie par liste non vide, puis l'avertissement. Les conseils ne sont pas répétés s'ils sont déjà dans le plan.
 
 ```javascript
-79  export default function DiagnosticComplet({ diagnostic }) {
-80    const t = useT();
-81    const langue = useLangue();
-82    const dispatch = useDispatch();
-83    const accord = useSelector((e) => e.preferences.accordComplet);
-84    const [complet, setComplet] = useState(null);
-85    const [charge, setCharge] = useState(false);
-86    const [erreur, setErreur] = useState(null);
-87    const { id, resultat } = diagnostic;
+105  export default function DiagnosticComplet({ diagnostic, onControler, onSignaler }) {
+106    const t = useT();
+107    const langue = useLangue();
+108    const dispatch = useDispatch();
+109    const accord = useSelector((e) => e.preferences.accordComplet);
+110    const [complet, setComplet] = useState(null);
+111    const [charge, setCharge] = useState(false);
+112    const [erreur, setErreur] = useState(null);
+113    const { id, resultat } = diagnostic;
 ```
 
 État du composant.
 
 ```javascript
-89    const demander = useCallback(async (dejaVu) => {
-90      setErreur(null);
-91      setCharge(!dejaVu);
-92      const { payload, error } = await dispatch(diagnostiquerComplet({ id, dejaVu }));
-93      if (error) setErreur(payload);
-94      else setComplet(payload);
-95      setCharge(false);
-96    }, [dispatch, id]);
+115    const demander = useCallback(async (dejaVu) => {
+116      setErreur(null);
+117      setCharge(!dejaVu);
+118      const { payload, error } = await dispatch(diagnostiquerComplet({ id, dejaVu }));
+119      if (error) setErreur(payload);
+120      else setComplet(payload);
+121      setCharge(false);
+122    }, [dispatch, id]);
 ```
 
 Demande au store, puis range la réponse ou l'erreur.
 
 ```javascript
- 98    // Notre modèle ne connaît pas la plante : si l'accord est déjà donné, l'IA en ligne prend le
- 99    // relais toute seule. Sinon, on montre seulement un diagnostic complet déjà reçu.
-100    useEffect(() => { demander(!(accord && resultat === 'incertain')); }, [demander, accord, resultat, langue]);
+124    // Notre modèle ne connaît pas la plante : si l'accord est déjà donné, l'IA en ligne prend le
+125    // relais toute seule. Sinon, on montre seulement un diagnostic complet déjà reçu.
+126    useEffect(() => { demander(!(accord && resultat === 'incertain')); }, [demander, accord, resultat, langue]);
 ```
 
 Automatique seulement si l'accord est donné et que notre IA est incertaine.
 
 ```javascript
-102    async function accepter() {
-103      if (!accord) await dispatch(changerPreference({ cle: 'accordComplet', valeur: true }));
-104      // Pour un résultat incertain, l'accord relance déjà la demande ci-dessus.
-105      if (accord || resultat !== 'incertain') await demander(false);
-106    }
+128    async function accepter() {
+129      if (!accord) await dispatch(changerPreference({ cle: 'accordComplet', valeur: true }));
+130      // Pour un résultat incertain, l'accord relance déjà la demande ci-dessus.
+131      if (accord || resultat !== 'incertain') await demander(false);
+132    }
 ```
 
 Enregistre l'accord, puis lance la demande si nécessaire.
 
 ```javascript
-108    if (complet) return <Contenu complet={complet} />;
-109    if (charge) {
-110      return (
-111        <View accessibilityLiveRegion="polite" style={styles.attente}>
-112          <Texte poids={600}>{t('completEnCours')}</Texte>
-113          <Squelette />
-114        </View>
-115      );
-116    }
+134    if (complet) return <Contenu complet={complet} diagnostic={diagnostic} onControler={onControler} onSignaler={onSignaler} />;
+135    if (charge) {
+136      return (
+137        <View accessibilityLiveRegion="polite" style={styles.attente}>
+138          <Texte poids={600}>{t('completEnCours')}</Texte>
+139          <Squelette />
+140        </View>
+141      );
+142    }
 ```
 
 Résultat, ou attente.
 
 ```javascript
-117    return (
-118      <Verre teinte={couleurs.violet} style={styles.carte}>
-119        <View style={styles.titre}>
-120          <View style={[styles.icone, { backgroundColor: voile(couleurs.violet, 0.3) }]}>
-121            <Ionicons name="sparkles" size={19} color={couleurs.violetClair} />
-122          </View>
-123          <Texte type="sousTitre" style={styles.souple}>{t('complet')}</Texte>
-124        </View>
-125        <Texte>{t(resultat === 'incertain' ? 'completAide' : 'completVerifier')}</Texte>
-126        {!accord && <Texte type="petit">{t('completAccord')}</Texte>}
-127        <Erreur erreur={erreur} />
-128        <Bouton icone="sparkles" titre={t(accord ? 'completLancer' : 'completDemander')} onPress={accepter} />
-129      </Verre>
-130    );
-131  }
+143    return (
+144      <Verre teinte={couleurs.violet} style={styles.carte}>
+145        <View style={styles.titre}>
+146          <View style={[styles.icone, { backgroundColor: voile(couleurs.violet, 0.3) }]}>
+147            <Ionicons name="sparkles" size={19} color={couleurs.violetClair} />
+148          </View>
+149          <Texte type="sousTitre" style={styles.souple}>{t('complet')}</Texte>
+150        </View>
+151        <Texte>{t(resultat === 'incertain' ? 'completAide' : 'completVerifier')}</Texte>
+152        {!accord && <Texte type="petit">{t('completAccord')}</Texte>}
+153        <Erreur erreur={erreur} />
+154        <Bouton icone="sparkles" titre={t(accord ? 'completLancer' : 'completDemander')} onPress={accepter} />
+155      </Verre>
+156    );
+157  }
 ```
 
 Carte de proposition avec le texte d'accord.
 
 ```javascript
-133  const styles = StyleSheet.create({
-134    carte: { gap: 12, padding: espace.l - 4 },
-135    accent: { color: couleurs.violetClair },
-136    latin: { fontStyle: 'italic' },
-137    probleme: { fontSize: 24, lineHeight: 31 },
-138    jauges: { flexDirection: 'row', gap: 12 },
-139    jauge: {
-140      flex: 1, padding: 12, borderRadius: rayon.s, borderWidth: 1, borderColor: couleurs.bordure,
-141      backgroundColor: couleurs.verre,
-142    },
-143    titre: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-144    icone: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-145    ligne: { flexDirection: 'row', gap: 12 },
-146    puce: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
-147    souple: { flex: 1 },
-148    attente: { gap: 12 },
-149  });
+159  const styles = StyleSheet.create({
+160    carte: { gap: 12, padding: espace.l - 4 },
+161    accent: { color: couleurs.violetClair },
+162    latin: { fontStyle: 'italic' },
+163    probleme: { fontSize: 24, lineHeight: 31 },
+164    jauges: { flexDirection: 'row', gap: 12 },
+165    jauge: {
+166      flex: 1, padding: 12, borderRadius: rayon.s, borderWidth: 1, borderColor: couleurs.bordure,
+167      backgroundColor: couleurs.verre,
+168    },
+169    titre: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+170    icone: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+171    ligne: { flexDirection: 'row', gap: 12 },
+172    puce: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
+173    souple: { flex: 1 },
+174    attente: { gap: 12 },
+175  });
 ```
 
 Styles.
@@ -1901,122 +1941,589 @@ Charge Leaflet. `integrity` est une empreinte : si le fichier a été modifié, 
 25  .leaflet-control-attribution { background: rgba(7,7,15,.7) !important; color: #A9AFCB; }
 26  .leaflet-control-attribution a { color: #B7A1FF; }
 27  .foyer { filter: drop-shadow(0 0 7px currentColor); }
-28  </style>
+28  /* Un foyer confirmé respire : on le repère tout de suite. */
+29  @keyframes respirer { 50% { stroke-width: 9; stroke-opacity: .35; } }
+30  .confirme { animation: respirer 2s ease-in-out infinite; }
+31  @media (prefers-reduced-motion: reduce) { .confirme { animation: none; } }
+32  </style>
 ```
 
 Styles : carte sombre et boutons.
 
 ```javascript
-29  </head>
-30  <body>
-31  <div id="carte"></div>
-32  <script>
-33  const COULEURS = ${couleursStatut};
+33  </head>
+34  <body>
+35  <div id="carte"></div>
+36  <script>
+37  const COULEURS = ${couleursStatut};
 ```
 
 Zone de la carte et couleurs reçues.
 
 ```javascript
-35  function envoyer(message) {
-36    const texte = JSON.stringify(message);
-37    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(texte);
-38    else window.parent.postMessage(texte, '*');
-39  }
+39  function envoyer(message) {
+40    const texte = JSON.stringify(message);
+41    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(texte);
+42    else window.parent.postMessage(texte, '*');
+43  }
 ```
 
 Envoie un message à l'application.
 
 ```javascript
-41  let carte, calques, dernierCentre;
-42
-43  if (window.L) {
-44    carte = L.map('carte', { zoomControl: false, attributionControl: false }).setView([31.8, -7.1], 6);
-45    L.control.zoom({ position: 'topright' }).addTo(carte);
-46    L.control.attribution({ position: 'topleft', prefix: 'Leaflet' }).addTo(carte);
-47    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-48      maxZoom: 18, attribution: '&copy; OpenStreetMap',
-49    }).addTo(carte);
-50    calques = L.layerGroup().addTo(carte);
+45  let carte, calques, dernierCentre;
+46
+47  if (window.L) {
+48    carte = L.map('carte', { zoomControl: false, attributionControl: false }).setView([31.8, -7.1], 6);
+49    L.control.zoom({ position: 'topright' }).addTo(carte);
+50    L.control.attribution({ position: 'topleft', prefix: 'Leaflet' }).addTo(carte);
+51    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+52      maxZoom: 18, attribution: '&copy; OpenStreetMap',
+53    }).addTo(carte);
+54    calques = L.layerGroup().addTo(carte);
 ```
 
 Crée la carte du Maroc, le zoom, les images et le calque des foyers.
 
 ```javascript
-51    carte.on('click', (e) => envoyer({
-52      type: 'choix', position: { latitude: e.latlng.lat, longitude: e.latlng.lng },
-53    }));
-54    carte.on('moveend', () => {
-55      const c = carte.getCenter();
-56      envoyer({ type: 'centre', position: { latitude: c.lat, longitude: c.lng } });
-57    });
+55    carte.on('click', (e) => envoyer({
+56      type: 'choix', position: { latitude: e.latlng.lat, longitude: e.latlng.lng },
+57    }));
+58    carte.on('moveend', () => {
+59      const c = carte.getCenter();
+60      envoyer({ type: 'centre', position: { latitude: c.lat, longitude: c.lng } });
+61    });
 ```
 
 Prévient quand on touche ou déplace la carte.
 
 ```javascript
-58    envoyer({ type: 'prete' });
-59  } else {
-60    envoyer({ type: 'erreur' });
-61  }
+62    envoyer({ type: 'prete' });
+63  } else {
+64    envoyer({ type: 'erreur' });
+65  }
 ```
 
 Annonce si Leaflet est chargé.
 
 ```javascript
-63  // Appelée par l'application à chaque changement.
-64  function afficher(donnees) {
-65    if (!carte) return;
-66    calques.clearLayers();
-67    // Les boutons de zoom restent sous les filtres de l'application.
-68    document.querySelector('.leaflet-top.leaflet-right').style.top = donnees.margeHaut + 'px';
-69    document.querySelector('.leaflet-top.leaflet-left').style.top = donnees.margeHaut + 'px';
+67  // Appelée par l'application à chaque changement.
+68  function afficher(donnees) {
+69    if (!carte) return;
+70    calques.clearLayers();
+71    // Les boutons de zoom restent sous les filtres de l'application.
+72    document.querySelector('.leaflet-top.leaflet-right').style.top = donnees.margeHaut + 'px';
+73    document.querySelector('.leaflet-top.leaflet-left').style.top = donnees.margeHaut + 'px';
 ```
 
 Efface les anciens points et place les boutons.
 
 ```javascript
-70    const { centre, marque, rayonKm, foyers } = donnees;
-71    if (centre) {
-72      const point = [centre.latitude, centre.longitude];
-73      const cle = point.join();
-74      if (cle !== dernierCentre) { dernierCentre = cle; carte.setView(point, donnees.zoom || 11); }
-75    }
+74    const { centre, marque, rayonKm, foyers } = donnees;
+75    if (centre) {
+76      const point = [centre.latitude, centre.longitude];
+77      const cle = point.join();
+78      if (cle !== dernierCentre) { dernierCentre = cle; carte.setView(point, donnees.zoom || 11); }
+79    }
 ```
 
 Recentre seulement si le centre a changé.
 
 ```javascript
-76    if (marque) {
-77      const point = [marque.latitude, marque.longitude];
-78      if (rayonKm) {
-79        L.circle(point, { radius: rayonKm * 1000, color: '${couleurs.violetClair}', weight: 1.5,
-80          fillColor: '${couleurs.violet}', fillOpacity: 0.1, interactive: false }).addTo(calques);
-81      }
-82      L.circleMarker(point, { radius: 9, color: '#fff', weight: 3, fillOpacity: 1,
-83        fillColor: '${couleurs.violet}', interactive: false }).addTo(calques);
-84    }
+80    if (marque) {
+81      const point = [marque.latitude, marque.longitude];
+82      if (rayonKm) {
+83        L.circle(point, { radius: rayonKm * 1000, color: '${couleurs.violetClair}', weight: 1.5,
+84          fillColor: '${couleurs.violet}', fillOpacity: 0.1, interactive: false }).addTo(calques);
+85      }
+86      L.circleMarker(point, { radius: 9, color: '#fff', weight: 3, fillOpacity: 1,
+87        fillColor: '${couleurs.violet}', interactive: false }).addTo(calques);
+88    }
 ```
 
 Dessine la position et le cercle de 10 km.
 
 ```javascript
-85    for (const f of foyers || []) {
-86      // Contour en pointillé : foyer non confirmé.
-87      L.circleMarker([f.latitude, f.longitude], {
-88        className: 'foyer', radius: 9, weight: 2.5, color: COULEURS[f.statut], fillColor: COULEURS[f.statut],
-89        fillOpacity: f.statut === 'confirme' ? 0.85 : 0.25,
-90        dashArray: f.statut === 'confirme' ? null : '4 4', bubblingMouseEvents: false,
-91      }).on('click', () => envoyer({ type: 'foyer', id: f.id })).addTo(calques);
-92    }
-93  }
+89    for (const f of foyers || []) {
+90      // Contour en pointillé : foyer non confirmé.
+91      L.circleMarker([f.latitude, f.longitude], {
+92        className: 'foyer ' + f.statut, radius: 9, weight: 2.5, color: COULEURS[f.statut], fillColor: COULEURS[f.statut],
+93        fillOpacity: f.statut === 'confirme' ? 0.85 : 0.25,
+94        dashArray: f.statut === 'confirme' ? null : '4 4', bubblingMouseEvents: false,
+95      }).on('click', () => envoyer({ type: 'foyer', id: f.id })).addTo(calques);
+96    }
+97  }
 ```
 
 Dessine les foyers : plein si confirmé, pointillé sinon.
 
 ```javascript
-94  </script>
-95  </body>
-96  </html>`;
+ 98  </script>
+ 99  </body>
+100  </html>`;
 ```
 
 Fin de la page.
+
+<a id="f-mobile-src-composants-ecouter-js"></a>
+
+## `mobile/src/composants/Ecouter.js`
+
+**Rôle.** Le bouton « Écouter les conseils », qui devient « Arrêter la lecture ».
+
+```javascript
+1  // Bouton « Écouter » : utile dans un champ, ou pour qui lit difficilement.
+2  import { useCallback, useEffect, useState } from 'react';
+3
+4  import { useLangue, useT } from '../i18n';
+5  import { arreter, lire } from '../services/parole';
+6  import { Bouton, Erreur } from './base';
+```
+
+Imports.
+
+```javascript
+ 8  /** phrases : liste de textes à lire, dans la langue de l'application. */
+ 9  export default function Ecouter({ phrases }) {
+10    const t = useT();
+11    const langue = useLangue();
+12    const [enCours, setEnCours] = useState(false);
+13    const [erreur, setErreur] = useState(null);
+14    const finir = useCallback(() => setEnCours(false), []);
+15    // La voix se tait quand on quitte l'écran.
+16    useEffect(() => () => { arreter(); }, []);
+```
+
+État : lecture en cours, erreur. Le dernier `useEffect` renvoie une fonction de nettoyage : la voix s'arrête quand on quitte l'écran.
+
+```javascript
+18    async function basculer() {
+19      setErreur(null);
+20      if (enCours) {
+21        finir();
+22        await arreter();
+23        return;
+24      }
+```
+
+Une lecture est en cours : on l'arrête.
+
+```javascript
+25      setEnCours(true);
+26      try {
+27        await lire(phrases, langue, finir);
+28      } catch (e) {
+29        finir();
+30        setErreur(e.code ? e : { code: 'voix_absente' });
+31      }
+32    }
+```
+
+Sinon, on lance la lecture. S'il n'y a pas de voix, un message explique où l'ajouter.
+
+```javascript
+34    return (
+35      <>
+36        <Bouton variante="ligne" icone={enCours ? 'stop-circle' : 'volume-high'}
+37          titre={t(enCours ? 'arreterLecture' : 'ecouter')} onPress={basculer} />
+38        <Erreur erreur={erreur} />
+39      </>
+40    );
+41  }
+```
+
+Le bouton et l'erreur éventuelle.
+
+<a id="f-mobile-src-composants-planaction-js"></a>
+
+## `mobile/src/composants/PlanAction.js`
+
+**Rôle.** Le plan d'action. Un diagnostic seul ne soigne pas la plante : ici, l'agriculteur sait quoi faire et quand vérifier.
+
+```javascript
+ 1  // Après le diagnostic : quoi faire, ce qui est fait, et quand vérifier.
+ 2  import Ionicons from '@expo/vector-icons/Ionicons';
+ 3  import { useState } from 'react';
+ 4  import { Share, StyleSheet, View } from 'react-native';
+ 5  import { useDispatch, useSelector } from 'react-redux';
+ 6
+ 7  import { formaterDate, useLangue, useT } from '../i18n';
+ 8  import { changerSuivi, prochainControle } from '../store/suivis';
+ 9  import { couleurs, espace, rayon, voile } from '../theme';
+10  import { Bouton, Message, Texte } from './base';
+11  import Ecouter from './Ecouter';
+12  import { Tactile, Verre } from './Verre';
+```
+
+Imports.
+
+```javascript
+14  export default function PlanAction({ id, nom, etapes, onControler }) {
+15    const t = useT();
+16    const langue = useLangue();
+17    const dispatch = useDispatch();
+18    const suivi = useSelector((e) => e.suivis.plantes[id]);
+19    const [maintenant] = useState(() => Date.now());
+20    const faites = etapes.filter((e) => suivi?.faites.includes(e));
+```
+
+Lit le suivi de cette plante et les étapes déjà faites.
+
+```javascript
+21    const changer = (champs) => dispatch(changerSuivi({ id, champs: { total: etapes.length, ...champs } }));
+22    const cocher = (etape) => changer({
+23      faites: faites.includes(etape) ? faites.filter((e) => e !== etape) : [...faites, etape],
+24    });
+25    const aControler = suivi && !suivi.guerie && Date.parse(suivi.controle) <= maintenant;
+```
+
+`changer` enregistre une modification. `cocher` ajoute ou retire une étape. `aControler` : la date est passée.
+
+```javascript
+27    function partager() {
+28      const liste = etapes.map((e) => `• ${e}`).join('\n');
+29      // L'utilisateur peut fermer la fenêtre de partage : ce n'est pas une erreur.
+30      Share.share({ message: `${nom}\n\n${t('planTitre')}\n${liste}\n\n${t('avertissement')}\nAgriVision Maroc` })
+31        .catch(() => {});
+32    }
+```
+
+Ouvre la fenêtre de partage du téléphone : WhatsApp, SMS, email.
+
+```javascript
+34    return (
+35      <Verre teinte={couleurs.saine} style={styles.carte}>
+36        <View style={styles.entete}>
+37          <View style={styles.icone}><Ionicons name="checkbox" size={19} color={couleurs.saine} /></View>
+38          <Texte type="sousTitre" style={styles.souple}>{t('planTitre')}</Texte>
+39          <Texte poids={700} style={styles.compte}>{`${faites.length}/${etapes.length}`}</Texte>
+40        </View>
+41        <View style={styles.barre}>
+42          <View style={[styles.progres, { width: `${(100 * faites.length) / etapes.length}%` }]} />
+43        </View>
+```
+
+Titre, compte et barre de progression.
+
+```javascript
+44        {etapes.map((etape) => {
+45          const faite = faites.includes(etape);
+46          return (
+47            <Tactile key={etape} accessibilityRole="checkbox" accessibilityState={{ checked: faite }}
+48              accessibilityLabel={etape} vibration="choix" onPress={() => cocher(etape)} style={styles.etape}>
+49              <Ionicons name={faite ? 'checkmark-circle' : 'ellipse-outline'} size={24}
+50                color={faite ? couleurs.saine : couleurs.texteDoux} />
+51              <Texte style={[styles.souple, faite && styles.faite]}>{etape}</Texte>
+52            </Tactile>
+53          );
+54        })}
+```
+
+Une ligne par étape, à cocher. Le rôle `checkbox` permet aux lecteurs d'écran de la lire correctement.
+
+```javascript
+55        {!suivi && <Texte type="petit">{t('planAide')}</Texte>}
+56        {suivi?.guerie && <Message ton="succes">{t('planGuerie')}</Message>}
+```
+
+Aide au départ, ou félicitations.
+
+```javascript
+57        {suivi && !suivi.guerie && (
+58          <>
+59            <Message ton={aControler ? 'doute' : 'info'}>
+60              {aControler ? t('controleMaintenant')
+61                : t('controlePrevu', { date: formaterDate(suivi.controle, langue) })}
+62            </Message>
+63            {aControler && (
+64              <>
+65                <Bouton icone="scan" titre={t('controler')} onPress={onControler} />
+66                <Bouton variante="ligne" icone="calendar-outline" titre={t('pasMieux')}
+67                  onPress={() => changer({ controle: prochainControle(Date.now()) })} />
+68              </>
+69            )}
+70            <Bouton variante="ligne" icone="happy-outline" titre={t('marquerGuerie')}
+71              onPress={() => changer({ guerie: true })} />
+72          </>
+73        )}
+```
+
+Date du prochain contrôle. Le jour venu : reprendre une photo, revoir dans 7 jours, ou marquer la plante comme guérie.
+
+```javascript
+74        <Ecouter phrases={[nom, t('planTitre'), ...etapes]} />
+75        <Bouton variante="ligne" icone="share-social-outline" titre={t('partager')} onPress={partager} />
+76      </Verre>
+77    );
+78  }
+```
+
+Écouter et partager.
+
+```javascript
+80  const styles = StyleSheet.create({
+81    carte: { gap: 12, padding: espace.l - 4 },
+82    entete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+83    icone: {
+84      width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+85      backgroundColor: voile(couleurs.saine, 0.16),
+86    },
+87    compte: { color: couleurs.saine },
+88    barre: { height: 6, borderRadius: rayon.rond, backgroundColor: couleurs.verreFort, overflow: 'hidden' },
+89    progres: { height: 6, borderRadius: rayon.rond, backgroundColor: couleurs.saine },
+90    etape: { flexDirection: 'row', gap: 12, minHeight: 44, alignItems: 'center' },
+91    faite: { color: couleurs.texteDoux, textDecorationLine: 'line-through' },
+92    souple: { flex: 1 },
+93  });
+```
+
+Styles.
+
+<a id="f-mobile-src-composants-meteoplantes-js"></a>
+
+## `mobile/src/composants/MeteoPlantes.js`
+
+**Rôle.** Carte « risque de mildiou » de l'accueil.
+
+```javascript
+ 1  // Accueil : le temps des trois prochains jours favorise-t-il le mildiou ?
+ 2  import { useCallback } from 'react';
+ 3  import { StyleSheet, View } from 'react-native';
+ 4  import { useDispatch, useSelector } from 'react-redux';
+ 5
+ 6  import { lireMeteo } from '../api/routes';
+ 7  import { useT } from '../i18n';
+ 8  import { useDonnees } from '../services/useDonnees';
+ 9  import { changerPreference } from '../store/preferences';
+10  import { couleurs, espace, rayon, styleRisque } from '../theme';
+11  import { Bouton, Message, Pastille, Squelette, Texte } from './base';
+12  import { Verre } from './Verre';
+13
+14  const JOURS = ['aujourdhui', 'demain', 'apresDemain'];
+```
+
+Imports et noms des trois jours.
+
+```javascript
+16  function Previsions({ latitude, longitude }) {
+17    const t = useT();
+18    const charger = useCallback(() => lireMeteo({ latitude, longitude }), [latitude, longitude]);
+19    const { donnees, charge, actualiser } = useDonnees(charger);
+20    if (charge) return <Squelette hauteurs={[150]} />;
+```
+
+Demande la météo à **notre** serveur. En attendant, un bloc gris animé.
+
+```javascript
+21    if (!donnees) {
+22      return (
+23        <Verre style={styles.carte}>
+24          <Message ton="doute">{t('meteoErreur')}</Message>
+25          <Bouton variante="ligne" icone="refresh" titre={t('reessayer')} onPress={actualiser} />
+26        </Verre>
+27      );
+28    }
+```
+
+En cas de panne : un message et « Réessayer ». Surtout pas « risque faible ».
+
+```javascript
+29    const modele = styleRisque[donnees.mildiou];
+30    return (
+31      <Verre teinte={modele.couleur} style={styles.carte}>
+32        <Texte type="sousTitre">{t('meteoTitre')}</Texte>
+33        <Pastille texte={t(`risque_${donnees.mildiou}`)} modele={modele} />
+34        <Texte>{t(`meteo_${donnees.mildiou}`)}</Texte>
+```
+
+Niveau de risque et conseil.
+
+```javascript
+35        <View style={styles.jours}>
+36          {donnees.jours.slice(0, JOURS.length).map((j, i) => (
+37            <View key={JOURS[i]} style={styles.jour}>
+38              <Texte type="petit" poids={600} numberOfLines={1} style={styles.nomJour}>{t(JOURS[i])}</Texte>
+39              <Texte poids={600}>{`${j.min}° / ${j.max}°`}</Texte>
+40              <Texte type="petit" style={styles.detail}>{t('meteoPluie', { mm: Math.round(j.pluie_mm) })}</Texte>
+41              <Texte type="petit" style={styles.detail}>{t('meteoHumide', { heures: j.heures_humides })}</Texte>
+42            </View>
+43          ))}
+44        </View>
+45        <Texte type="petit" style={styles.detail}>{t('meteoNote')}</Texte>
+46      </Verre>
+47    );
+48  }
+```
+
+Une case par jour : température, pluie, heures humides.
+
+```javascript
+50  export default function MeteoPlantes({ latitude, longitude }) {
+51    const t = useT();
+52    const dispatch = useDispatch();
+53    const accord = useSelector((e) => e.preferences.accordMeteo);
+54    if (accord) return <Previsions latitude={latitude} longitude={longitude} />;
+55    return (
+56      <Verre teinte={couleurs.cyan} style={styles.carte}>
+57        <Texte type="sousTitre">{t('meteoTitre')}</Texte>
+58        <Texte type="petit">{t('meteoAccord')}</Texte>
+59        <Bouton variante="ligne" icone="partly-sunny" titre={t('meteoActiver')}
+60          onPress={() => dispatch(changerPreference({ cle: 'accordMeteo', valeur: true }))} />
+61      </Verre>
+62    );
+63  }
+```
+
+Sans accord, on explique ce qui sera envoyé et on attend.
+
+```javascript
+65  const styles = StyleSheet.create({
+66    carte: { gap: 10 },
+67    jours: { flexDirection: 'row', gap: espace.s },
+68    jour: {
+69      flex: 1, padding: 8, borderRadius: rayon.s, borderWidth: 1, borderColor: couleurs.bordure,
+70      backgroundColor: couleurs.verre,
+71    },
+72    nomJour: { fontSize: 13 },
+73    detail: { fontSize: 12, lineHeight: 17 },
+74  });
+```
+
+Styles.
+
+<a id="f-mobile-src-composants-lignesuivi-js"></a>
+
+## `mobile/src/composants/LigneSuivi.js`
+
+**Rôle.** Une plante suivie, sur l'accueil.
+
+```javascript
+ 1  // Une plante suivie, sur l'accueil.
+ 2  import Ionicons from '@expo/vector-icons/Ionicons';
+ 3  import { useState } from 'react';
+ 4  import { Image, StyleSheet, View } from 'react-native';
+ 5
+ 6  import { formaterDate, useLangue, useT } from '../i18n';
+ 7  import { useNoms } from '../services/useNoms';
+ 8  import { couleurs, espace, rayon, voile } from '../theme';
+ 9  import { Texte } from './base';
+10  import { Verre } from './Verre';
+```
+
+Imports.
+
+```javascript
+12  export default function LigneSuivi({ diagnostic: d, suivi, onPress }) {
+13    const t = useT();
+14    const langue = useLangue();
+15    const { nomMaladie } = useNoms();
+16    const [maintenant] = useState(() => Date.now());
+17    const aControler = Date.parse(suivi.controle) <= maintenant;
+18    const nom = nomMaladie(d.maladie) ?? (d.complet && `${d.complet.plante} : ${d.complet.probleme}`);
+```
+
+Cherche le nom de la maladie, ou celui donné par Gemini. Regarde si la date de contrôle est passée.
+
+```javascript
+19    return (
+20      <Verre onPress={onPress} style={styles.ligne} teinte={aControler ? couleurs.doute : undefined}>
+21        {d.image ? <Image source={{ uri: d.image }} style={styles.image} /> : (
+22          <View style={[styles.image, styles.vide]}>
+23            <Ionicons name="leaf" size={22} color={couleurs.saine} />
+24          </View>
+25        )}
+```
+
+Photo, ou une feuille si elle manque. Bord jaune si un contrôle est à faire.
+
+```javascript
+26        <View style={styles.texte}>
+27          <Texte poids={600} numberOfLines={2}>{nom ?? t('resultat')}</Texte>
+28          <Texte type="petit">{t('etapesFaites', { faites: suivi.faites.length, total: suivi.total })}</Texte>
+29          <Texte type="petit" style={aControler && { color: couleurs.doute }}>
+30            {aControler ? t('controleMaintenant')
+31              : t('controlePrevu', { date: formaterDate(suivi.controle, langue) })}
+32          </Texte>
+33        </View>
+34      </Verre>
+35    );
+36  }
+```
+
+Nom, étapes faites et date.
+
+```javascript
+38  const styles = StyleSheet.create({
+39    ligne: { flexDirection: 'row', gap: espace.m, alignItems: 'center', padding: 10, paddingEnd: espace.m },
+40    image: { width: 64, height: 64, borderRadius: rayon.s, alignItems: 'center', justifyContent: 'center' },
+41    vide: { backgroundColor: voile(couleurs.saine, 0.14) },
+42    texte: { flex: 1, gap: 2 },
+43  });
+```
+
+Styles.
+
+<a id="f-mobile-src-composants-maladiespossibles-js"></a>
+
+## `mobile/src/composants/MaladiesPossibles.js`
+
+**Rôle.** Quand le modèle hésite, montre les maladies les plus probables. C'est plus utile que le seul mot « incertain ».
+
+```javascript
+ 1  // Quand notre modèle hésite : les maladies les plus probables, à comparer avec la plante.
+ 2  import Ionicons from '@expo/vector-icons/Ionicons';
+ 3  import { StyleSheet } from 'react-native';
+ 4
+ 5  import { useLangue, useT } from '../i18n';
+ 6  import { useNoms } from '../services/useNoms';
+ 7  import { couleurs, espace, rayon } from '../theme';
+ 8  import { Texte } from './base';
+ 9  import { Tactile, Verre } from './Verre';
+10
+```
+
+Imports.
+
+```javascript
+11  export default function MaladiesPossibles({ maladies, onFiche }) {
+12    const t = useT();
+13    const langue = useLangue();
+14    const { nomMaladie } = useNoms();
+15    return (
+```
+
+Reçoit la liste des maladies et ce qu'il faut faire quand on en touche une.
+
+```javascript
+16      <Verre teinte={couleurs.doute} style={styles.carte}>
+17        <Texte type="sousTitre">{t('possiblesTitre')}</Texte>
+18        <Texte type="petit">{t('possiblesAide')}</Texte>
+19        {maladies.map((m) => (
+20          <Tactile key={m.id} onPress={() => onFiche(m.id)} accessibilityLabel={nomMaladie(m)}
+21            style={styles.ligne}>
+22            <Texte poids={600} style={styles.souple}>{nomMaladie(m)}</Texte>
+23            <Ionicons name={langue === 'ar' ? 'chevron-back' : 'chevron-forward'} size={18}
+24              color={couleurs.texteDoux} />
+25          </Tactile>
+26        ))}
+27      </Verre>
+28    );
+29  }
+```
+
+Titre, conseil, puis une ligne par maladie. Toucher une ligne ouvre la fiche, pour comparer les symptômes.
+
+```javascript
+30
+31  const styles = StyleSheet.create({
+32    carte: { gap: 10 },
+33    ligne: {
+34      flexDirection: 'row', alignItems: 'center', gap: espace.s, minHeight: 48,
+35      paddingHorizontal: espace.m, paddingVertical: espace.s, borderRadius: rayon.s,
+36      borderWidth: 1, borderColor: couleurs.bordure, backgroundColor: couleurs.verre,
+37    },
+38    souple: { flex: 1 },
+39  });
+```
+
+Styles.

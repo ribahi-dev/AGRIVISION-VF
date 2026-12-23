@@ -33,7 +33,7 @@ Le test « traduit tous les textes en arabe » échoue, car la clé manque dans 
 
 </details>
 
-7. **Le seuil.** Dans `ml/modele/modele.json`, mettez `"seuil": 0.99`, puis `docker compose --profile simple restart api worker`. Analysez plusieurs photos. Que devient le nombre d'« incertain » ? Remettez 0,85.
+7. **Le seuil.** Dans `ml/modele/modele.json`, mettez `"seuil": 0.99`, puis `docker compose --profile simple restart api worker`. Analysez plusieurs photos. Que devient le nombre d'« incertain » ? Remettez 0,75.
 
 ## Niveau 3. Ajouter
 

@@ -1181,10 +1181,10 @@ Explication et arrêt à la première erreur.
 Le compte par défaut, sans mot de passe, est éteint. `admin` a tous les droits : `~*` toutes les clés, `&*` tous les canaux, `+@all` toutes les commandes.
 
 ```bash
-8  user agri_app on >$REDIS_APP_PASSWORD ~fiche:* ~jwt:revoque:* ~login:* %R~geo:foyers &canal:foyers +@connection +get +set +del +exists +incrby +expire +ttl +geosearch +publish +multi +exec
+8  user agri_app on >$REDIS_APP_PASSWORD ~fiche:* ~meteo:* ~jwt:revoque:* ~login:* %R~geo:foyers &canal:foyers +@connection +get +set +del +exists +incrby +expire +ttl +geosearch +publish +multi +exec
 ```
 
-Compte de l'API. `~fiche:*` : uniquement les clés qui commencent par `fiche:`. `%R~geo:foyers` : lecture seule sur cette clé. `&canal:foyers` : ce canal de messages. Puis les commandes permises, une par une.
+Compte de l'API. `~fiche:*` : uniquement les clés qui commencent par `fiche:`. `~meteo:*` : la météo gardée une heure. `%R~geo:foyers` : cette clé en lecture seulement. Puis la liste des commandes permises.
 
 ```bash
 9  user agri_worker on >$REDIS_WORKER_PASSWORD ~geo:* ~foyers:dates &canal:foyers +@connection +geoadd +geosearch +zadd +zrem +zrange +zrangebyscore +del +rename +multi +exec +subscribe +unsubscribe

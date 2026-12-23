@@ -74,7 +74,7 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | Public | Compte et jetons |
 | `POST /auth/logout` | Connecté | Révoque les deux jetons |
 | `GET, PATCH, DELETE /me` | Connecté | Profil, zone d'alerte, suppression |
-| `GET, POST /scans` | Connecté | Ses diagnostics ; nouvelle analyse (image de 5 Mo au plus) |
+| `GET, POST /scans` | Connecté | Ses diagnostics ; nouvelle analyse (image de 5 Mo au plus). `possibles` : jusqu'à trois autres maladies à comparer |
 | `GET /scans/{id}`, `/scans/{id}/image` | Propriétaire | Détail et photo |
 | `POST /scans/{id}/complet` | Propriétaire | Diagnostic complet par l'IA en ligne ; corps `{"accord": true}` |
 | `GET /diseases`, `/diseases/{id}` | Connecté | Fiches |

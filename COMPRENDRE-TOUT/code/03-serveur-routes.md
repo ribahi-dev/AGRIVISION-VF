@@ -14,6 +14,7 @@ Une **vue** reçoit une demande et renvoie une réponse. Dans une classe `APIVie
 - [backend/core/vues/signalements.py](#f-backend-core-vues-signalements-py)
 - [backend/core/vues/alertes.py](#f-backend-core-vues-alertes-py)
 - [backend/core/vues/statistiques.py](#f-backend-core-vues-statistiques-py)
+- [backend/core/vues/meteo.py](#f-backend-core-vues-meteo-py)
 
 <a id="f-backend-core-vues-compte-py"></a>
 
@@ -462,280 +463,296 @@ Position complète ou absente.
 61          "maladie": d.maladie and {"id": d.maladie_id, "nom": d.maladie.nom},
 62          "culture": (d.maladie.culture.nom if d.maladie else d.culture and d.culture.nom),
 63          "confiance": round(d.confiance, 4),
-64          "latitude": d.latitude,
-65          "longitude": d.longitude,
-66          "date": d.date.isoformat(),
-67          "modele": d.modele.version,
-68          # L'application doit afficher clairement qu'un résultat est simulé.
-69          "simulation": d.modele.version == ia.VERSION_SIMULATION,
-70          "complet_disponible": expert.disponible(),
-71      }
+64          "possibles": d.possibles,
+65          "latitude": d.latitude,
+66          "longitude": d.longitude,
+67          "date": d.date.isoformat(),
+68          "modele": d.modele.version,
+69          # L'application doit afficher clairement qu'un résultat est simulé.
+70          "simulation": d.modele.version == ia.VERSION_SIMULATION,
+71          "complet_disponible": expert.disponible(),
+72      }
 ```
 
 Traduit un diagnostic en JSON. `d.maladie and {...}` : s'il n'y a pas de maladie, la valeur reste vide. `simulation` oblige l'application à dire quand le résultat est fictif.
 
 ```python
-74  def avec_fiche(d, langue):
-75      donnees = en_json(d)
-76      if d.maladie_id:
-77          try:
-78              donnees["fiche"] = lire_fiche(d.maladie_id, langue)[0]
-79          except PyMongoError:
-80              # Le diagnostic est déjà enregistré : on le renvoie même sans la fiche.
-81              journal.warning("MongoDB en panne : diagnostic renvoyé sans fiche.")
-82              donnees["fiche"] = None
-83      return donnees
+75  def avec_fiche(d, langue):
+76      donnees = en_json(d)
+77      if d.maladie_id:
+78          try:
+79              donnees["fiche"] = lire_fiche(d.maladie_id, langue)[0]
+80          except PyMongoError:
+81              # Le diagnostic est déjà enregistré : on le renvoie même sans la fiche.
+82              journal.warning("MongoDB en panne : diagnostic renvoyé sans fiche.")
+83              donnees["fiche"] = None
+84      return donnees
 ```
 
 Ajoute la fiche de la maladie. Si MongoDB est en panne, on renvoie quand même le diagnostic : il est déjà enregistré.
 
 ```python
-86  def avec_resumes(donnees, langue):
-87      """Ajoute à chaque diagnostic le nom trouvé par le diagnostic complet, s'il existe."""
-88      try:
-89          documents = list(mongo().diagnostics_complets.find(
-90              {"diagnostic_id": {"$in": [d["id"] for d in donnees]}},
-91              {"diagnostic_id": 1, "langue": 1, "plante": 1, "probleme": 1, "est_une_plante": 1},
-92          ))
-93      except PyMongoError:
-94          return donnees  # l'historique reste lisible, sans ces noms
+87  def maladie_reconnue(document):
+88      """Maladie de nos fiches reconnue par le diagnostic complet, ou None."""
+89      if not document or document["certitude"] == "faible":
+90          return None
+91      # .get : les documents plus anciens n'ont pas ce champ.
+92      return Maladie.objects.filter(code_classe=document.get("maladie_connue")).first()
+```
+
+Fait le lien entre la réponse de Gemini et nos 14 fiches. Si la certitude est faible, on répond « aucune » : un doute ne doit pas inquiéter les voisins.
+
+```python
+ 95  def avec_resumes(donnees, langue):
+ 96      """Ajoute à chaque diagnostic le nom trouvé par le diagnostic complet, s'il existe."""
+ 97      try:
+ 98          documents = list(mongo().diagnostics_complets.find(
+ 99              {"diagnostic_id": {"$in": [d["id"] for d in donnees]}},
+100              {"diagnostic_id": 1, "langue": 1, "plante": 1, "probleme": 1, "est_une_plante": 1},
+101          ))
+102      except PyMongoError:
+103          return donnees  # l'historique reste lisible, sans ces noms
 ```
 
 Cherche les diagnostics complets de toute la page **en une seule requête**, avec `$in`. Une requête par ligne serait lente.
 
 ```python
- 95      # La langue demandée passe en dernier : elle remplace l'autre.
- 96      documents.sort(key=lambda x: x["langue"] == langue)
- 97      resumes = {
- 98          x["diagnostic_id"]: {"plante": x["plante"], "probleme": x["probleme"]}
- 99          for x in documents if x["est_une_plante"]
-100      }
-101      return [d | {"complet": resumes.get(d["id"])} for d in donnees]
+104      # La langue demandée passe en dernier : elle remplace l'autre.
+105      documents.sort(key=lambda x: x["langue"] == langue)
+106      resumes = {
+107          x["diagnostic_id"]: {"plante": x["plante"], "probleme": x["probleme"]}
+108          for x in documents if x["est_une_plante"]
+109      }
+110      return [d | {"complet": resumes.get(d["id"])} for d in donnees]
 ```
 
 Garde le nom dans la langue demandée si elle existe, sinon dans l'autre, et l'ajoute à chaque diagnostic.
 
 ```python
-104  def mes_diagnostics(request):
-105      # Chacun ne voit que ses propres diagnostics.
-106      return Diagnostic.objects.filter(utilisateur=request.user).select_related(
-107          "maladie__culture", "culture", "modele"
-108      )
+113  def mes_diagnostics(request):
+114      # Chacun ne voit que ses propres diagnostics.
+115      return Diagnostic.objects.filter(utilisateur=request.user).select_related(
+116          "maladie__culture", "culture", "modele"
+117      )
 ```
 
 **Règle de sécurité** : tous les accès passent par cette fonction, qui filtre par utilisateur. `select_related` fait la jointure tout de suite, pour éviter une requête par ligne.
 
 ```python
-111  class Page(PageNumberPagination):
-112      page_size = 50
+120  class Page(PageNumberPagination):
+121      page_size = 50
 ```
 
 50 diagnostics par page.
 
 ```python
-115  class Diagnostics(APIView):
-116      parser_classes = [MultiPartParser]
-117
-118      def get(self, request):
-119          pagination = Page()
-120          page = pagination.paginate_queryset(mes_diagnostics(request), request)
-121          return pagination.get_paginated_response(
-122              avec_resumes([en_json(d) for d in page], langue_demandee(request)))
+124  class Diagnostics(APIView):
+125      parser_classes = [MultiPartParser]
+126
+127      def get(self, request):
+128          pagination = Page()
+129          page = pagination.paginate_queryset(mes_diagnostics(request), request)
+130          return pagination.get_paginated_response(
+131              avec_resumes([en_json(d) for d in page], langue_demandee(request)))
 ```
 
 Liste. `MultiPartParser` est le format des envois de fichiers.
 
 ```python
-124      def post(self, request):
-125          formulaire = DemandeSerializer(data=request.data)
-126          formulaire.is_valid(raise_exception=True)
-127          d = formulaire.validated_data
-128          identifiant = d.get("id") or uuid.uuid4()
-129          if existant := self._deja_recu(request, identifiant):
-130              return existant
+133      def post(self, request):
+134          formulaire = DemandeSerializer(data=request.data)
+135          formulaire.is_valid(raise_exception=True)
+136          d = formulaire.validated_data
+137          identifiant = d.get("id") or uuid.uuid4()
+138          if existant := self._deja_recu(request, identifiant):
+139              return existant
 ```
 
 Envoi d'une photo. Si cet identifiant a déjà été reçu, on renvoie le résultat existant. C'est l'**idempotence** : refaire ne change rien.
 
 ```python
-132          cultures = {c.code_classe_saine: c for c in Culture.objects.all()}
-133          maladies = {m.code_classe: m for m in Maladie.objects.all()}
-134          debut = time.perf_counter()
-135          prediction = ia.predire(d["image"], [*cultures, *maladies])
-136          duree_ms = round((time.perf_counter() - debut) * 1000)
+141          cultures = {c.code_classe_saine: c for c in Culture.objects.all()}
+142          maladies = {m.code_classe: m for m in Maladie.objects.all()}
+143          debut = time.perf_counter()
+144          prediction = ia.predire(d["image"], [*cultures, *maladies])
+145          duree_ms = round((time.perf_counter() - debut) * 1000)
 ```
 
 Charge les correspondances entre classes de l'IA et tables, puis lance l'IA en mesurant sa durée.
 
 ```python
-138          maladie = maladies.get(prediction.code_classe)
-139          culture = cultures.get(prediction.code_classe)
-140          resultat = "malade" if maladie else "saine" if culture else "incertain"
-141          modele, _ = ModeleIA.objects.get_or_create(
-142              version=prediction.version, defaults={"precision_test": prediction.precision_test}
-143          )
+147          maladie = maladies.get(prediction.code_classe)
+148          culture = cultures.get(prediction.code_classe)
+149          resultat = "malade" if maladie else "saine" if culture else "incertain"
+150          modele, _ = ModeleIA.objects.get_or_create(
+151              version=prediction.version, defaults={"precision_test": prediction.precision_test}
+152          )
 ```
 
 Traduit la réponse : une maladie, une culture saine, ou rien (incertain). Enregistre la version du modèle si elle est nouvelle.
 
 ```python
-145          # Nouveau fichier JPEG : les métadonnées de la photo (dont le GPS) disparaissent.
-146          chemin = f"scans/{request.user.id}/{identifiant}.jpg"
-147          fichier = settings.MEDIA_ROOT / chemin
-148          fichier.parent.mkdir(parents=True, exist_ok=True)
-149          d["image"].save(fichier, "JPEG", quality=85)
+154          # Nouveau fichier JPEG : les métadonnées de la photo (dont le GPS) disparaissent.
+155          chemin = f"scans/{request.user.id}/{identifiant}.jpg"
+156          fichier = settings.MEDIA_ROOT / chemin
+157          fichier.parent.mkdir(parents=True, exist_ok=True)
+158          d["image"].save(fichier, "JPEG", quality=85)
 ```
 
 Enregistre une **nouvelle** image JPEG. Les informations cachées de la photo, dont la position GPS, disparaissent.
 
 ```python
-150          try:
-151              with transaction.atomic():
-152                  diagnostic = Diagnostic.objects.create(
-153                      id=identifiant, utilisateur=request.user, resultat=resultat,
-154                      maladie=maladie, culture=culture, modele=modele, chemin_image=chemin,
-155                      confiance=prediction.confiance, latitude=d.get("latitude"),
-156                      longitude=d.get("longitude"),
-157                      date=min(d.get("date") or timezone.now(), timezone.now()),
-158                  )
+159          try:
+160              with transaction.atomic():
+161                  diagnostic = Diagnostic.objects.create(
+162                      id=identifiant, utilisateur=request.user, resultat=resultat,
+163                      maladie=maladie, culture=culture, modele=modele, chemin_image=chemin,
+164                      confiance=prediction.confiance, latitude=d.get("latitude"),
+165                      possibles=[{"id": maladies[c].id, "nom": maladies[c].nom}
+166                                 for c in prediction.possibles if c in maladies],
+167                      longitude=d.get("longitude"),
+168                      date=min(d.get("date") or timezone.now(), timezone.now()),
+169                  )
 ```
 
 Écrit le diagnostic dans une transaction. `min(...)` : une date dans le futur est ramenée à maintenant.
 
 ```python
-159                  Outbox.objects.create(
-160                      type=Outbox.Type.JOURNAL_INFERENCE,
-161                      charge_utile={
-162                          "diagnostic_id": str(identifiant), "scores": prediction.scores,
-163                          "duree_ms": duree_ms, "version": prediction.version,
-164                          "date": timezone.now().isoformat(),
-165                      },
-166                  )
+170                  Outbox.objects.create(
+171                      type=Outbox.Type.JOURNAL_INFERENCE,
+172                      charge_utile={
+173                          "diagnostic_id": str(identifiant), "scores": prediction.scores,
+174                          "duree_ms": duree_ms, "version": prediction.version,
+175                          "date": timezone.now().isoformat(),
+176                      },
+177                  )
 ```
 
 Dans la même transaction, demande au worker d'écrire le journal dans MongoDB.
 
 ```python
-167          except IntegrityError:
-168              # Le même envoi est arrivé deux fois en même temps.
-169              if existant := self._deja_recu(request, identifiant):
-170                  return existant
-171              raise
+178          except IntegrityError:
+179              # Le même envoi est arrivé deux fois en même temps.
+180              if existant := self._deja_recu(request, identifiant):
+181                  return existant
+182              raise
 ```
 
 Si deux envois identiques arrivent au même instant, la base refuse le second. On renvoie alors le premier.
 
 ```python
-172          diagnostic = mes_diagnostics(request).get(id=diagnostic.id)
-173          return Response(avec_fiche(diagnostic, langue_demandee(request)), status=201)
+183          diagnostic = mes_diagnostics(request).get(id=diagnostic.id)
+184          return Response(avec_fiche(diagnostic, langue_demandee(request)), status=201)
 ```
 
 Répond 201 avec la fiche.
 
 ```python
-175      def _deja_recu(self, request, identifiant):
-176          existant = Diagnostic.objects.filter(id=identifiant).only("utilisateur_id").first()
-177          if existant is None:
-178              return None
-179          if existant.utilisateur_id != request.user.id:
-180              raise ErreurApi(409, "conflit", "Cet identifiant est déjà utilisé.")
-181          diagnostic = mes_diagnostics(request).get(id=identifiant)
-182          return Response(avec_fiche(diagnostic, langue_demandee(request)))
+186      def _deja_recu(self, request, identifiant):
+187          existant = Diagnostic.objects.filter(id=identifiant).only("utilisateur_id").first()
+188          if existant is None:
+189              return None
+190          if existant.utilisateur_id != request.user.id:
+191              raise ErreurApi(409, "conflit", "Cet identifiant est déjà utilisé.")
+192          diagnostic = mes_diagnostics(request).get(id=identifiant)
+193          return Response(avec_fiche(diagnostic, langue_demandee(request)))
 ```
 
 Cherche un envoi déjà reçu. S'il appartient à quelqu'un d'autre : **409**, conflit.
 
 ```python
-185  class DetailDiagnostic(APIView):
-186      def get(self, request, id):
-187          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
-188          return Response(avec_fiche(diagnostic, langue_demandee(request)))
+196  class DetailDiagnostic(APIView):
+197      def get(self, request, id):
+198          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
+199          return Response(avec_fiche(diagnostic, langue_demandee(request)))
 ```
 
 Détail d'un diagnostic. S'il n'est pas à vous, réponse 404 : on ne révèle même pas qu'il existe.
 
 ```python
-191  class ImageDiagnostic(APIView):
-192      def get(self, request, id):
-193          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
-194          fichier = settings.MEDIA_ROOT / diagnostic.chemin_image
-195          if not fichier.is_file():
-196              raise Http404
-197          return FileResponse(fichier.open("rb"), content_type="image/jpeg")
+202  class ImageDiagnostic(APIView):
+203      def get(self, request, id):
+204          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
+205          fichier = settings.MEDIA_ROOT / diagnostic.chemin_image
+206          if not fichier.is_file():
+207              raise Http404
+208          return FileResponse(fichier.open("rb"), content_type="image/jpeg")
 ```
 
 Envoie la photo, après la même vérification.
 
 ```python
-200  class DiagnosticComplet(APIView):
-201      """Diagnostic complet de n'importe quelle plante (F16).
-202
-203      Le document est gardé dans MongoDB : sa forme suit la réponse de l'IA, et une même photo
-204      n'est envoyée qu'une fois par langue.
-205      """
+211  class DiagnosticComplet(APIView):
+212      """Diagnostic complet de n'importe quelle plante (F16).
+213
+214      Le document est gardé dans MongoDB : sa forme suit la réponse de l'IA, et une même photo
+215      n'est envoyée qu'une fois par langue.
+216      """
 ```
 
 Diagnostic complet par Gemini.
 
 ```python
-207      def post(self, request, id):
-208          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
-209          langue = langue_demandee(request)
-210          cle = {"diagnostic_id": str(id), "langue": langue}
-211          documents = mongo().diagnostics_complets
-212          if existant := documents.find_one(cle):
-213              return Response(self._en_json(existant))
+218      def post(self, request, id):
+219          diagnostic = get_object_or_404(mes_diagnostics(request), id=id)
+220          langue = langue_demandee(request)
+221          cle = {"diagnostic_id": str(id), "langue": langue}
+222          documents = mongo().diagnostics_complets
+223          if existant := documents.find_one(cle):
+224              return Response(self._en_json(existant))
 ```
 
 Si le document existe déjà pour cette photo et cette langue, on le renvoie sans rappeler Gemini.
 
 ```python
-215          # L'accord est demandé par l'application, puis vérifié ici : la photo va chez un tiers.
-216          if request.data.get("accord") is not True:
-217              raise ErreurApi(400, "accord_requis", "L'accord de l'utilisateur est nécessaire.")
+226          # L'accord est demandé par l'application, puis vérifié ici : la photo va chez un tiers.
+227          if request.data.get("accord") is not True:
+228              raise ErreurApi(400, "accord_requis", "L'accord de l'utilisateur est nécessaire.")
 ```
 
 Vérifie l'accord. `is not True` : seul un vrai « oui » compte.
 
 ```python
-218          depuis = timezone.now() - timedelta(days=1)
-219          recents = documents.count_documents(
-220              {"utilisateur_id": request.user.id, "date": {"$gte": depuis}})
-221          if recents >= settings.EXPERT_MAX_PAR_JOUR:
-222              raise ErreurApi(429, "complet_quota", "Limite de la journée atteinte.")
+229          depuis = timezone.now() - timedelta(days=1)
+230          recents = documents.count_documents(
+231              {"utilisateur_id": request.user.id, "date": {"$gte": depuis}})
+232          if recents >= settings.EXPERT_MAX_PAR_JOUR:
+233              raise ErreurApi(429, "complet_quota", "Limite de la journée atteinte.")
 ```
 
 Limite de 20 par jour et par personne.
 
 ```python
-223          fichier = settings.MEDIA_ROOT / diagnostic.chemin_image
-224          if not fichier.is_file():
-225              raise Http404
-226          contenu, modele = expert.diagnostiquer(fichier.read_bytes(), langue)
+234          fichier = settings.MEDIA_ROOT / diagnostic.chemin_image
+235          if not fichier.is_file():
+236              raise Http404
+237          contenu, modele = expert.diagnostiquer(fichier.read_bytes(), langue)
 ```
 
 Lit la photo et appelle Gemini.
 
 ```python
-227          document = cle | contenu | {
-228              "utilisateur_id": request.user.id, "modele": modele,
-229              "date": timezone.now(),
-230          }
-231          # upsert : deux demandes simultanées ne créent qu'un document.
-232          documents.update_one(cle, {"$setOnInsert": document}, upsert=True)
-233          return Response(self._en_json(documents.find_one(cle)), status=201)
+238          document = cle | contenu | {
+239              "utilisateur_id": request.user.id, "modele": modele,
+240              "date": timezone.now(),
+241          }
+242          # upsert : deux demandes simultanées ne créent qu'un document.
+243          documents.update_one(cle, {"$setOnInsert": document}, upsert=True)
+244          return Response(self._en_json(documents.find_one(cle)), status=201)
 ```
 
 Assemble le document et l'enregistre. `upsert` avec `$setOnInsert` : créer s'il n'existe pas, sinon ne rien changer.
 
 ```python
-235      @staticmethod
-236      def _en_json(document):
-237          caches = {"_id", "utilisateur_id"}
-238          return {c: v for c, v in document.items() if c not in caches}
+246      @staticmethod
+247      def _en_json(document):
+248          caches = {"_id", "utilisateur_id", "maladie_connue"}
+249          maladie = maladie_reconnue(document)
+250          return {c: v for c, v in document.items() if c not in caches} | {
+251              "maladie": maladie and {"id": maladie.id, "nom": maladie.nom}}
 ```
 
-Retire les champs internes avant de répondre.
+Retire les champs internes avant de répondre, et ajoute la maladie de nos fiches quand Gemini l'a reconnue.
 
 <a id="f-backend-core-vues-maladies-py"></a>
 
@@ -860,248 +877,259 @@ Modification, puis renvoi de la fiche à jour.
 18  from ..erreurs import PANNE_REDIS, ErreurApi
 19  from ..foyers import limite_activite, publier
 20  from ..models import Diagnostic, Maladie, Utilisateur
-21
-22  journal = logging.getLogger("core")
+21  from .diagnostics import maladie_reconnue
+22
+23  journal = logging.getLogger("core")
 ```
 
 Imports.
 
 ```python
-24  # Un diagnostic donne au plus un signalement : l'uuid du signalement est calculé à partir
-25  # de celui du diagnostic. Un renvoi retombe donc sur le même signalement.
-26  ESPACE = uuid.UUID("6f0a4c52-7a0f-4d0e-9d57-3c1f0a5be001")
+25  # Un diagnostic donne au plus un signalement : l'uuid du signalement est calculé à partir
+26  # de celui du diagnostic. Un renvoi retombe donc sur le même signalement.
+27  ESPACE = uuid.UUID("6f0a4c52-7a0f-4d0e-9d57-3c1f0a5be001")
 ```
 
 Constante servant à calculer un identifiant de signalement à partir de celui du diagnostic.
 
 ```python
-29  class NouveauSerializer(serializers.Serializer):
-30      diagnostic_id = serializers.UUIDField()
-31      latitude = Latitude()
-32      longitude = Longitude()
-33      commentaire = serializers.CharField(max_length=500, allow_blank=True, default="")
+30  class NouveauSerializer(serializers.Serializer):
+31      diagnostic_id = serializers.UUIDField()
+32      latitude = Latitude()
+33      longitude = Longitude()
+34      commentaire = serializers.CharField(max_length=500, allow_blank=True, default="")
 ```
 
 Données d'un nouveau signalement. Le commentaire est facultatif.
 
 ```python
-36  class FiltreSerializer(serializers.Serializer):
-37      latitude = Latitude()
-38      longitude = Longitude()
-39      rayon_km = serializers.FloatField(
-40          min_value=0.1, max_value=1000, default=settings.RAYON_ALERTE_KM
-41      )
-42      maladie_id = serializers.IntegerField(required=False)
-43      statut = serializers.ChoiceField(["en_attente", "confirme", "rejete"], required=False)
+37  class FiltreSerializer(serializers.Serializer):
+38      latitude = Latitude()
+39      longitude = Longitude()
+40      rayon_km = serializers.FloatField(
+41          min_value=0.1, max_value=1000, default=settings.RAYON_ALERTE_KM
+42      )
+43      maladie_id = serializers.IntegerField(required=False)
+44      statut = serializers.ChoiceField(["en_attente", "confirme", "rejete"], required=False)
 ```
 
 Filtres de la carte : centre, rayon, maladie, statut.
 
 ```python
-46  def en_json(s, noms, utilisateur, distance=None):
-47      longitude, latitude = s["position"]["coordinates"]
-48      return {
-49          "id": s["uuid"],
-50          "maladie": {"id": s["maladie_id"], "nom": noms.get(s["maladie_id"], "")},
-51          "latitude": latitude,
-52          "longitude": longitude,
-53          "commentaire": s.get("commentaire", ""),
-54          "statut": s["statut"],
-55          "date": s["date"].isoformat(),
-56          "distance_m": distance,
-57          # L'identité de l'auteur n'est jamais envoyée.
-58          "est_le_mien": s.get("utilisateur_id") == utilisateur.id,
-59      }
+47  def en_json(s, noms, utilisateur, distance=None):
+48      longitude, latitude = s["position"]["coordinates"]
+49      return {
+50          "id": s["uuid"],
+51          "maladie": {"id": s["maladie_id"], "nom": noms.get(s["maladie_id"], "")},
+52          "latitude": latitude,
+53          "longitude": longitude,
+54          "commentaire": s.get("commentaire", ""),
+55          "statut": s["statut"],
+56          "date": s["date"].isoformat(),
+57          "distance_m": distance,
+58          # L'identité de l'auteur n'est jamais envoyée.
+59          "est_le_mien": s.get("utilisateur_id") == utilisateur.id,
+60      }
 ```
 
 Traduit un foyer en JSON. L'auteur n'est **jamais** envoyé ; on dit seulement « c'est le mien » ou non. Attention à la ligne 47 : longitude d'abord.
 
 ```python
-62  def noms_maladies():
-63      return dict(Maladie.objects.values_list("id", "nom"))
+63  def noms_maladies():
+64      return dict(Maladie.objects.values_list("id", "nom"))
 ```
 
 Dictionnaire numéro → nom de maladie.
 
 ```python
-66  def avec_redis(filtre, zone):
-67      """GEOSEARCH donne les foyers actifs proches ; MongoDB donne leurs détails."""
-68      proches = cache().geosearch(
-69          GEO_FOYERS, longitude=zone["longitude"], latitude=zone["latitude"],
-70          radius=zone["rayon_km"], unit="km", withdist=True, sort="ASC", count=500,
-71      )
+67  def avec_redis(filtre, zone):
+68      """GEOSEARCH donne les foyers actifs proches ; MongoDB donne leurs détails."""
+69      proches = cache().geosearch(
+70          GEO_FOYERS, longitude=zone["longitude"], latitude=zone["latitude"],
+71          radius=zone["rayon_km"], unit="km", withdist=True, sort="ASC", count=500,
+72      )
 ```
 
 `GEOSEARCH` : Redis donne les foyers proches, du plus près au plus loin, 500 au plus.
 
 ```python
-72      distances = {identifiant: round(km * 1000) for identifiant, km in proches}
-73      filtre = filtre | {"uuid": {"$in": list(distances)}}
-74      trouves = [(s, distances[s["uuid"]]) for s in mongo().signalements.find(filtre)]
-75      return sorted(trouves, key=lambda couple: couple[1])
+73      distances = {identifiant: round(km * 1000) for identifiant, km in proches}
+74      filtre = filtre | {"uuid": {"$in": list(distances)}}
+75      trouves = [(s, distances[s["uuid"]]) for s in mongo().signalements.find(filtre)]
+76      return sorted(trouves, key=lambda couple: couple[1])
 ```
 
 MongoDB donne leurs détails. On réunit les deux et on trie par distance.
 
 ```python
-78  def avec_mongodb(filtre, zone):
-79      """Même recherche sans Redis, avec l'index géographique de MongoDB."""
-80      resultats = mongo().signalements.aggregate([
-81          {"$geoNear": {
-82              "near": {"type": "Point", "coordinates": [zone["longitude"], zone["latitude"]]},
-83              "distanceField": "distance", "maxDistance": zone["rayon_km"] * 1000,
-84              "query": filtre,
-85          }},
-86          {"$limit": 500},
-87      ])
-88      return [(s, round(s["distance"])) for s in resultats]
+79  def avec_mongodb(filtre, zone):
+80      """Même recherche sans Redis, avec l'index géographique de MongoDB."""
+81      resultats = mongo().signalements.aggregate([
+82          {"$geoNear": {
+83              "near": {"type": "Point", "coordinates": [zone["longitude"], zone["latitude"]]},
+84              "distanceField": "distance", "maxDistance": zone["rayon_km"] * 1000,
+85              "query": filtre,
+86          }},
+87          {"$limit": 500},
+88      ])
+89      return [(s, round(s["distance"])) for s in resultats]
 ```
 
 Plan B sans Redis : `$geoNear` fait la même recherche dans MongoDB.
 
 ```python
- 91  class Signalements(APIView):
- 92      def get(self, request):
- 93          formulaire = FiltreSerializer(data=request.query_params)
- 94          formulaire.is_valid(raise_exception=True)
- 95          zone = formulaire.validated_data
- 96          filtre = {"date": {"$gte": limite_activite()}, "statut": {"$ne": "rejete"}}
- 97          if "maladie_id" in zone:
- 98              filtre["maladie_id"] = zone["maladie_id"]
- 99          if "statut" in zone:
-100              filtre["statut"] = zone["statut"]
+ 92  class Signalements(APIView):
+ 93      def get(self, request):
+ 94          formulaire = FiltreSerializer(data=request.query_params)
+ 95          formulaire.is_valid(raise_exception=True)
+ 96          zone = formulaire.validated_data
+ 97          filtre = {"date": {"$gte": limite_activite()}, "statut": {"$ne": "rejete"}}
+ 98          if "maladie_id" in zone:
+ 99              filtre["maladie_id"] = zone["maladie_id"]
+100          if "statut" in zone:
+101              filtre["statut"] = zone["statut"]
 ```
 
 Carte. Par défaut : foyers de moins de 30 jours et non rejetés.
 
 ```python
-101          source = "redis"
-102          if zone.get("statut") == "rejete":
-103              if request.user.role == Utilisateur.Role.AGRICULTEUR:
-104                  raise ErreurApi(403, "interdit", "Réservé aux techniciens.")
-105              source = "mongodb"  # les foyers rejetés ne sont plus dans Redis
+102          source = "redis"
+103          if zone.get("statut") == "rejete":
+104              if request.user.role == Utilisateur.Role.AGRICULTEUR:
+105                  raise ErreurApi(403, "interdit", "Réservé aux techniciens.")
+106              source = "mongodb"  # les foyers rejetés ne sont plus dans Redis
 ```
 
 Les foyers rejetés sont réservés aux techniciens. Ils ne sont pas dans Redis.
 
 ```python
-106          else:
-107              try:
-108                  resultats = avec_redis(filtre, zone)
-109              except PANNE_REDIS:
-110                  journal.warning("Redis en panne : carte lue dans MongoDB.")
-111                  source = "mongodb"
-112          if source == "mongodb":
-113              resultats = avec_mongodb(filtre, zone)
+107          else:
+108              try:
+109                  resultats = avec_redis(filtre, zone)
+110              except PANNE_REDIS:
+111                  journal.warning("Redis en panne : carte lue dans MongoDB.")
+112                  source = "mongodb"
+113          if source == "mongodb":
+114              resultats = avec_mongodb(filtre, zone)
 ```
 
 Essaie Redis, sinon MongoDB. L'utilisateur ne voit aucune différence.
 
 ```python
-114          noms = noms_maladies()
-115          return Response({
-116              "source": source,
-117              "foyers": [en_json(s, noms, request.user, distance) for s, distance in resultats],
-118          })
+115          noms = noms_maladies()
+116          return Response({
+117              "source": source,
+118              "foyers": [en_json(s, noms, request.user, distance) for s, distance in resultats],
+119          })
 ```
 
 Répond avec la source et les foyers.
 
 ```python
-120      def post(self, request):
-121          formulaire = NouveauSerializer(data=request.data)
-122          formulaire.is_valid(raise_exception=True)
-123          d = formulaire.validated_data
-124          # Vérification dans PostgreSQL avant d'écrire dans MongoDB (références croisées).
-125          diagnostic = get_object_or_404(
-126              Diagnostic, id=d["diagnostic_id"], utilisateur=request.user
-127          )
+121      def post(self, request):
+122          formulaire = NouveauSerializer(data=request.data)
+123          formulaire.is_valid(raise_exception=True)
+124          d = formulaire.validated_data
+125          # Vérification dans PostgreSQL avant d'écrire dans MongoDB (références croisées).
+126          diagnostic = get_object_or_404(
+127              Diagnostic, id=d["diagnostic_id"], utilisateur=request.user
+128          )
 ```
 
 Nouveau signalement. On vérifie dans PostgreSQL que le diagnostic existe **et** appartient à la personne.
 
 ```python
-128          if diagnostic.resultat != Diagnostic.Resultat.MALADE:
-129              raise ErreurApi(400, "plante_non_malade", "Seule une plante malade se signale.")
+129          maladie = diagnostic.maladie
+130          if diagnostic.resultat == Diagnostic.Resultat.INCERTAIN:
+131              # Notre modèle a hésité, mais le diagnostic complet a pu reconnaître la maladie.
+132              maladie = maladie_reconnue(mongo().diagnostics_complets.find_one(
+133                  {"diagnostic_id": str(diagnostic.id)}))
+134          if maladie is None:
 ```
 
-Seule une plante malade peut être signalée. Une plante incertaine ne déclenche jamais d'alerte.
+Si notre modèle a hésité, on regarde si le diagnostic complet a reconnu une de nos maladies.
 
 ```python
-130          signalement = {
-131              "uuid": str(uuid.uuid5(ESPACE, str(diagnostic.id))),
-132              "utilisateur_id": request.user.id,
-133              "maladie_id": diagnostic.maladie_id,
-134              "position": {"type": "Point", "coordinates": [d["longitude"], d["latitude"]]},
-135              "commentaire": d["commentaire"],
-136              "statut": "en_attente",
-137              "alertes_creees": False,
-138              "date": timezone.now(),
-139          }
+135              raise ErreurApi(400, "plante_non_malade", "Seule une plante malade se signale.")
+136          signalement = {
+```
+
+Seule une plante malade peut être signalée. Une plante sans maladie reconnue ne déclenche jamais d'alerte.
+
+```python
+137              "uuid": str(uuid.uuid5(ESPACE, str(diagnostic.id))),
+138              "utilisateur_id": request.user.id,
+139              "maladie_id": maladie.id,
+140              "position": {"type": "Point", "coordinates": [d["longitude"], d["latitude"]]},
+141              "commentaire": d["commentaire"],
+142              "statut": "en_attente",
+143              "alertes_creees": False,
+144              "date": timezone.now(),
+145          }
 ```
 
 Prépare le document. `uuid5` calcule toujours le même identifiant pour le même diagnostic. La maladie vient du diagnostic, pas de la demande : on ne peut pas mentir.
 
 ```python
-140          collection = mongo().signalements
-141          try:
-142              collection.insert_one(signalement)
-143              nouveau = True
-144          except DuplicateKeyError:
-145              signalement = collection.find_one({"uuid": signalement["uuid"]})
-146              nouveau = False
+146          collection = mongo().signalements
+147          try:
+148              collection.insert_one(signalement)
+149              nouveau = True
+150          except DuplicateKeyError:
+151              signalement = collection.find_one({"uuid": signalement["uuid"]})
+152              nouveau = False
 ```
 
 Insère. S'il existe déjà, l'index unique lève une erreur et on relit l'existant.
 
 ```python
-147          if nouveau:
-148              try:
-149                  publier(signalement["uuid"], "nouveau")
-150              except PANNE_REDIS:
-151                  journal.warning("Redis en panne : le rattrapage créera les alertes.")
+153          if nouveau:
+154              try:
+155                  publier(signalement["uuid"], "nouveau")
+156              except PANNE_REDIS:
+157                  journal.warning("Redis en panne : le rattrapage créera les alertes.")
 ```
 
 Prévient le worker. Si Redis est en panne, le rattrapage s'en chargera.
 
 ```python
-152          reponse = en_json(signalement, noms_maladies(), request.user)
-153          return Response(reponse, status=201 if nouveau else 200)
+158          reponse = en_json(signalement, noms_maladies(), request.user)
+159          return Response(reponse, status=201 if nouveau else 200)
 ```
 
 201 si nouveau, 200 sinon.
 
 ```python
-156  class DecisionSerializer(serializers.Serializer):
-157      statut = serializers.ChoiceField(["confirme", "rejete"])
+162  class DecisionSerializer(serializers.Serializer):
+163      statut = serializers.ChoiceField(["confirme", "rejete"])
 ```
 
 Décision possible : confirmer ou rejeter.
 
 ```python
-160  class DetailSignalement(APIView):
-161      permission_classes = [EstTechnicien]
-162
-163      def patch(self, request, id):
-164          formulaire = DecisionSerializer(data=request.data)
-165          formulaire.is_valid(raise_exception=True)
-166          statut = formulaire.validated_data["statut"]
-167          signalement = mongo().signalements.find_one_and_update(
-168              {"uuid": str(id)}, {"$set": {"statut": statut}},
-169              return_document=ReturnDocument.AFTER,
-170          )
-171          if signalement is None:
-172              raise Http404
+166  class DetailSignalement(APIView):
+167      permission_classes = [EstTechnicien]
+168
+169      def patch(self, request, id):
+170          formulaire = DecisionSerializer(data=request.data)
+171          formulaire.is_valid(raise_exception=True)
+172          statut = formulaire.validated_data["statut"]
+173          signalement = mongo().signalements.find_one_and_update(
+174              {"uuid": str(id)}, {"$set": {"statut": statut}},
+175              return_document=ReturnDocument.AFTER,
+176          )
+177          if signalement is None:
+178              raise Http404
 ```
 
 Réservé au technicien. `find_one_and_update` modifie et renvoie le document après modification.
 
 ```python
-173          try:
-174              publier(str(id), statut)
-175          except PANNE_REDIS:
-176              journal.warning("Redis en panne : le worker appliquera la décision plus tard.")
-177          return Response(en_json(signalement, noms_maladies(), request.user))
+179          try:
+180              publier(str(id), statut)
+181          except PANNE_REDIS:
+182              journal.warning("Redis en panne : le worker appliquera la décision plus tard.")
+183          return Response(en_json(signalement, noms_maladies(), request.user))
 ```
 
 Prévient le worker, qui retirera un foyer rejeté de la carte.
@@ -1268,3 +1296,43 @@ Réservé à l'administrateur. Compte les foyers par statut dans MongoDB.
 ```
 
 Assemble des résultats de PostgreSQL et de MongoDB. Remarquez l'utilisation de `requetes.sql`, donc du compte en lecture seule.
+
+<a id="f-backend-core-vues-meteo-py"></a>
+
+## `backend/core/vues/meteo.py`
+
+**Rôle.** Adresse `GET /api/weather`. Tout le calcul est dans `core/meteo.py` ; ici, on vérifie seulement la demande.
+
+```python
+1  """Météo de la zone et risque de mildiou (F17)."""
+2  from rest_framework import serializers
+3  from rest_framework.response import Response
+4  from rest_framework.views import APIView
+5
+6  from ..champs import Latitude, Longitude
+7  from ..erreurs import ErreurApi
+8  from ..meteo import lire_meteo
+```
+
+Imports.
+
+```python
+11  class PositionSerializer(serializers.Serializer):
+12      latitude = Latitude()
+13      longitude = Longitude()
+```
+
+La position demandée doit être une vraie latitude et une vraie longitude.
+
+```python
+16  class Meteo(APIView):
+17      def get(self, request):
+18          formulaire = PositionSerializer(data=request.query_params)
+19          formulaire.is_valid(raise_exception=True)
+20          meteo = lire_meteo(**formulaire.validated_data)
+21          if meteo is None:
+22              raise ErreurApi(503, "meteo_indisponible", "La météo est indisponible.")
+23          return Response(meteo)
+```
+
+Vérifie, demande la météo, répond. Si le service extérieur est en panne : erreur 503, et l'application cache la carte météo.

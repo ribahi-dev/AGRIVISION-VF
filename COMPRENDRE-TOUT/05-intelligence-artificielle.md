@@ -33,8 +33,8 @@ Un passage complet sur toutes les photos s'appelle une **époque**. Notre modèl
 | Architecture | MobileNetV3 Large |
 | Classes | 19 : 14 maladies, 4 plantes saines, « Autre » |
 | Plantes | Tomate, pomme de terre, poivron, olivier |
-| Photos d'apprentissage | 19 814 |
-| Photos de test | 3 805 |
+| Photos d'apprentissage | 19 814 de laboratoire et 1 298 d'Internet, plus d'autres plantes |
+| Photos de test | 3 805 de laboratoire et 200 d'Internet |
 | Fichier | `ml/modele/modele.onnx` |
 
 **Pourquoi MobileNet ?** Il a été conçu pour les téléphones : petit et rapide, 8 ms par photo sur notre PC. Un modèle plus gros serait peut-être un peu plus précis, mais trop lourd pour l'APK.
@@ -63,6 +63,10 @@ PlantVillage contient plusieurs photos de la **même feuille**. Si une photo est
 
 Les photos d'olivier sont sur papier blanc, les autres sur fond gris. Le modèle aurait pu apprendre « fond blanc = olivier ». Pendant l'apprentissage, 30 % des feuilles de PlantVillage sont donc découpées et posées sur un faux papier clair.
 
+### Le piège du laboratoire
+
+Notre premier modèle avait 99 % en laboratoire, mais seulement 25,5 % sur des photos trouvées sur Internet. Il avait appris des feuilles seules sur fond uni. Nous avons ajouté **PlantDoc**, une collection de vraies photos de jardins et de champs. Comme elles sont peu nombreuses, elles sont montrées plus souvent : 45 % des photos à chaque passage.
+
 ### L'augmentation
 
 À chaque passage, la photo est recadrée, retournée, éclairée autrement. Le modèle voit plus de variété sans nouvelle photo.
@@ -76,9 +80,9 @@ flowchart TB
     N --> M[Modèle]
     M --> S[19 scores]
     S --> X[Softmax<br/>probabilités]
-    X --> Q{≥ 0,85 et<br/>pas « Autre » ?}
+    X --> Q{≥ 0,75 et<br/>pas « Autre » ?}
     Q -->|oui| R[Malade ou saine]
-    Q -->|non| I[Incertain]
+    Q -->|non| I[Incertain, avec les<br/>maladies à comparer]
 ```
 
 **Normaliser** : mettre les couleurs à la même échelle que pendant l'apprentissage. Si le serveur ou le téléphone faisait autrement, les réponses seraient fausses **sans aucun message d'erreur**. C'est pourquoi les mêmes valeurs se trouvent dans `entrainer.py`, `ia.py` et `calculModele.js`.
@@ -93,9 +97,11 @@ flowchart TB
 
 (Le total affiché peut dépasser 1 à cause des arrondis.)
 
-### Le seuil de 0,85
+### Le seuil de 0,75
 
-En dessous, l'application répond « incertain ». Elle refuse de répondre à 7,5 % des photos de test, mais quand elle répond, elle a raison dans 99,94 % des cas. **Pour une aide agricole, dire « je ne sais pas » vaut mieux que donner un mauvais conseil.**
+En dessous, l'application répond « incertain » et montre jusqu'à trois **maladies à comparer**. Le seuil est choisi sur la partie validation : c'est le plus petit qui donne 99 % de bonnes réponses en laboratoire et 75 % sur les photos d'Internet.
+
+Un seuil plus haut rend le modèle plus prudent, mais aussi plus muet. À 0,95, il ne répondait plus que sur 16 % des photos d'Internet. **Dire « je ne sais pas » est utile seulement si l'on aide ensuite la personne**, d'où la liste.
 
 ### ONNX
 
@@ -105,13 +111,13 @@ En dessous, l'application répond « incertain ». Elle refuse de répondre à 7
 
 | Mesure | Question | Notre résultat |
 | --- | --- | --- |
-| Précision globale | Combien de réponses justes ? | 99,05 % |
-| Olivier seul | Et sur la nouvelle plante ? | 98,33 % |
+| Précision globale | Combien de réponses justes ? | 98,71 % |
+| Olivier seul | Et sur la nouvelle plante ? | 97,38 % |
 | Précision d'une classe | Quand il dit « mildiou », a-t-il raison ? | Voir `rapport.md` |
 | Rappel d'une classe | Sur tous les mildious, combien trouvés ? | Voir `rapport.md` |
 | F1 | Équilibre entre les deux | Voir `rapport.md` |
-| Malades annoncées saines | L'erreur la plus grave | 5 sur 3 213, toutes sous le seuil |
-| Plantes inconnues refusées | Sait-il dire « je ne connais pas » ? | 87,9 % |
+| Malades annoncées saines | L'erreur la plus grave | 4 sur 3 213 en laboratoire, 0 sur 176 sur Internet |
+| Plantes inconnues refusées | Sait-il dire « je ne connais pas » ? | 84,1 % en laboratoire, 97,5 % sur Internet |
 | Images sans plante refusées | | 160 sur 160 |
 
 La **matrice de confusion** montre quelle maladie est confondue avec quelle autre.
@@ -122,7 +128,15 @@ Si 95 % des plantes étaient saines, un modèle qui répond toujours « saine »
 
 ### La limite à dire sans hésiter
 
-**Ces 99,05 % sont mesurés sur des photos de laboratoire**, une feuille sur fond uni. Dans un champ, avec des ombres et plusieurs feuilles, le résultat sera plus faible. Nous ne l'avons **pas mesuré**. Il faudrait 50 à 100 vraies photos.
+**98,71 % est mesuré en laboratoire**, une feuille sur fond uni. Voici le résultat sur 200 photos trouvées sur Internet, bien plus proches du réel :
+
+| | Premier modèle | Modèle actuel |
+| --- | --- | --- |
+| Bonne réponse en premier | 25,5 % | **54 %** |
+| Bonne réponse parmi les trois plus probables | non mesuré | **86 %** |
+| Quand il répond, il a raison | 43 % | **71 %** |
+
+Il se trompe donc encore souvent. Nous n'avons pas encore mesuré sur **nos** photos : il en faudrait 50 à 100. Présentez cette histoire au jury : un problème trouvé en testant, mesuré, puis amélioré.
 
 ## Partie E. Gemini, la seconde IA
 
@@ -133,7 +147,7 @@ Notre modèle connaît quatre plantes. Pour un rosier ou un figuier, il répond 
 | Type | Classification : choisit parmi 19 | Modèle génératif : écrit une réponse |
 | Plantes | 4 | Toutes |
 | Sans réseau | Oui, dans l'APK | Non |
-| Durée | 8 ms de calcul | 5 à 50 secondes |
+| Durée | 8 ms de calcul | 6 secondes environ, selon Google |
 | Contrôle | Précision mesurée sur 3 805 photos | Petit essai : 8 bons résultats sur 11 |
 | Vie privée | Reste chez nous | Photo envoyée à Google |
 
@@ -144,7 +158,8 @@ Notre modèle connaît quatre plantes. Pour un rosier ou un figuier, il répond 
 3. **Le format JSON est imposé**, puis chaque champ est contrôlé. Une IA générative peut inventer : on parle d'**hallucination**.
 4. **La clé** reste sur le serveur. Dans un APK, n'importe qui pourrait l'extraire.
 5. **La réponse est gardée** dans MongoDB : la même photo n'est pas renvoyée.
-6. **Plusieurs modèles** sont essayés dans l'ordre si le premier est saturé.
+6. **Plusieurs modèles** sont interrogés **en même temps**. Les plus précis ont 6 secondes d'avance ; s'ils sont saturés, on prend la réponse du plus rapide.
+7. **Une maladie de nos fiches ?** Gemini choisit un code dans notre liste. L'agriculteur peut alors signaler le foyer, même si notre modèle a hésité.
 
 ### « Pourquoi ne pas utiliser seulement Gemini ? »
 
@@ -159,7 +174,7 @@ Avec Google Colab, gratuit : ouvrez `ml/entrainement_colab.ipynb`, choisissez *E
 1. Pourquoi trois paquets de photos ?
 2. Qu'est-ce que l'apprentissage par transfert ?
 3. Que fait softmax ?
-4. Que signifie 99,05 %, et que **ne** signifie-t-il **pas** ?
+4. Que signifie 98,71 %, et que **ne** signifie-t-il **pas** ?
 5. Pourquoi une classe « Autre » ?
 
 <details><summary>Réponses</summary>
@@ -167,7 +182,7 @@ Avec Google Colab, gratuit : ouvrez `ml/entrainement_colab.ipynb`, choisissez *E
 1. Apprendre, régler et noter doivent se faire sur des photos différentes.
 2. Partir d'un modèle qui connaît déjà les formes et l'adapter.
 3. Il transforme les scores en probabilités qui font 1.
-4. 99,05 % de bonnes réponses sur 3 805 photos de laboratoire jamais vues. Ce n'est pas la précision dans un champ.
+4. 98,71 % de bonnes réponses sur 3 805 photos de laboratoire jamais vues. Ce n'est pas la précision dans un champ : sur des photos d'Internet, elle est de 54 %.
 5. Sans elle, le modèle choisirait forcément une de nos quatre plantes, même devant un pommier.
 
 </details>

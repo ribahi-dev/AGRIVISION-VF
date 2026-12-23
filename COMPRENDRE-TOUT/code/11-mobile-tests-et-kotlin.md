@@ -25,6 +25,9 @@ Trois niveaux de vérification : les **tests de code** (Jest, en quelques second
 - [mobile/e2e/2-sans-reseau.yaml](#f-mobile-e2e-2-sans-reseau-yaml)
 - [mobile/e2e/3-retour-reseau.yaml](#f-mobile-e2e-3-retour-reseau-yaml)
 - [mobile/e2e/choisir-photo.yaml](#f-mobile-e2e-choisir-photo-yaml)
+- [mobile/src/tests/ecouter.test.js](#f-mobile-src-tests-ecouter-test-js)
+- [mobile/src/tests/meteo.test.js](#f-mobile-src-tests-meteo-test-js)
+- [mobile/src/tests/suivi.test.js](#f-mobile-src-tests-suivi-test-js)
 
 <a id="f-mobile-modules-diagnostic-local-android-src-main-java-ma-agrivision-diagnostic-diagnosticlocalmodule-kt"></a>
 
@@ -258,66 +261,71 @@ Fausses photos.
 14    maPosition: jest.fn(async () => ({ latitude: 33.5, longitude: -7.6 })),
 15    positionConnue: jest.fn(async () => null),
 16  }));
+17  jest.mock('expo-speech', () => ({
+18    getAvailableVoicesAsync: jest.fn(async () => [{ language: 'fr-FR' }]),
+19    speak: jest.fn(),
+20    stop: jest.fn(async () => {}),
+21  }));
 ```
 
 Pas de diagnostic local ; position fixe.
 
 ```javascript
-17  jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-18  jest.mock('../services/uuid', () => {
-19    let n = 0;
-20    return { nouvelIdentifiant: () => `id-${(n += 1)}` };
-21  });
+22  jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+23  jest.mock('../services/uuid', () => {
+24    let n = 0;
+25    return { nouvelIdentifiant: () => `id-${(n += 1)}` };
+26  });
 ```
 
 Zones sûres et identifiants prévisibles : id-1, id-2…
 
 ```javascript
-22  jest.mock('../stockage/coffre', () => {
-23    let session = null;
-24    return {
-25      lireSession: jest.fn(async () => session),
-26      ecrireSession: jest.fn(async (s) => { session = s; }),
-27      effacerSession: jest.fn(async () => { session = null; }),
-28    };
-29  });
+27  jest.mock('../stockage/coffre', () => {
+28    let session = null;
+29    return {
+30      lireSession: jest.fn(async () => session),
+31      ecrireSession: jest.fn(async (s) => { session = s; }),
+32      effacerSession: jest.fn(async () => { session = null; }),
+33    };
+34  });
 ```
 
 Coffre en mémoire.
 
 ```javascript
-30  // Même contrat que la base SQLite, en mémoire.
-31  jest.mock('../stockage/baseLocale', () => {
-32    const diagnostics = new Map();
-33    const signalements = new Map();
-34    const reglages = new Map();
-35    const de = (table, u) => [...table.values()].filter((l) => l.u === u).map((l) => l.contenu);
+35  // Même contrat que la base SQLite, en mémoire.
+36  jest.mock('../stockage/baseLocale', () => {
+37    const diagnostics = new Map();
+38    const signalements = new Map();
+39    const reglages = new Map();
+40    const de = (table, u) => [...table.values()].filter((l) => l.u === u).map((l) => l.contenu);
 ```
 
 Fausse base : trois tables en mémoire (`Map` associe une clé à une valeur).
 
 ```javascript
-36    return {
-37      lireDiagnostics: async (u) => de(diagnostics, u).sort((a, b) => b.date.localeCompare(a.date)),
-38      ecrireDiagnostic: async (u, d) => { diagnostics.set(d.id, { u, contenu: d }); },
-39      lireSignalementsEnAttente: async (u) => de(signalements, u),
-40      garderSignalement: async (u, s) => { signalements.set(s.diagnostic_id, { u, contenu: s }); },
-41      oublierSignalement: async (id) => { signalements.delete(id); },
-42      lireReglage: async (cle) => reglages.get(cle) ?? null,
-43      ecrireReglage: async (cle, valeur) => { reglages.set(cle, valeur); },
+41    return {
+42      lireDiagnostics: async (u) => de(diagnostics, u).sort((a, b) => b.date.localeCompare(a.date)),
+43      ecrireDiagnostic: async (u, d) => { diagnostics.set(d.id, { u, contenu: d }); },
+44      lireSignalementsEnAttente: async (u) => de(signalements, u),
+45      garderSignalement: async (u, s) => { signalements.set(s.diagnostic_id, { u, contenu: s }); },
+46      oublierSignalement: async (id) => { signalements.delete(id); },
+47      lireReglage: async (cle) => reglages.get(cle) ?? null,
+48      ecrireReglage: async (cle, valeur) => { reglages.set(cle, valeur); },
 ```
 
 Mêmes fonctions que la vraie base.
 
 ```javascript
-44      effacerUtilisateur: async (u) => {
-45        for (const t of [diagnostics, signalements]) {
-46          for (const [cle, l] of t) if (l.u === u) t.delete(cle);
-47        }
-48      },
-49      toutEffacer: () => { diagnostics.clear(); signalements.clear(); reglages.clear(); },
-50    };
-51  });
+49      effacerUtilisateur: async (u) => {
+50        for (const t of [diagnostics, signalements]) {
+51          for (const [cle, l] of t) if (l.u === u) t.delete(cle);
+52        }
+53      },
+54      toutEffacer: () => { diagnostics.clear(); signalements.clear(); reglages.clear(); },
+55    };
+56  });
 ```
 
 Effacer une personne, ou tout.
@@ -802,55 +810,64 @@ Imports, maladies et faux scores.
 21      });
 22      expect(interpreter(scores('Potato___healthy', 1), infos, maladies).resultat).toBe('incertain');
 23    });
+24
+25    it('propose les autres maladies probables, sauf pour une autre plante', () => {
+26      const hesitant = infos.classes.map((c) => ({ Tomato___Late_blight: 9, Potato___Late_blight: 8.5 }[c] ?? 0));
+27      const avis = interpreter(hesitant, infos, maladies);
+28      expect(avis.resultat).toBe('incertain');
+29      expect(avis.possibles.map((m) => m.id)).toEqual([6, 2]);
+30      expect(interpreter(scores('Autre'), infos, maladies).possibles).toEqual([]);
+31      expect(interpreter(scores('Tomato___Late_blight'), infos, maladies).possibles).toEqual([]);
+32    });
 ```
 
 Malade, saine et incertain.
 
 ```javascript
-25    it('refuse les autres plantes et les maladies sans nom', () => {
-26      const avecAutre = { classes: ['Autre', 'Tomato___healthy'], seuil: 0.8 };
-27      expect(interpreter([9, 0], avecAutre, maladies).resultat).toBe('incertain');
-28      expect(interpreter(scores('Tomato___Leaf_Mold'), infos, [])).toBeNull();
-29    });
-30  });
+34    it('refuse les autres plantes et les maladies sans nom', () => {
+35      const avecAutre = { classes: ['Autre', 'Tomato___healthy'], seuil: 0.8 };
+36      expect(interpreter([9, 0], avecAutre, maladies).resultat).toBe('incertain');
+37      expect(interpreter(scores('Tomato___Leaf_Mold'), infos, [])).toBeNull();
+38    });
+39  });
 ```
 
 Refuse « Autre » et une maladie sans nom.
 
 ```javascript
-32  describe('adresse du serveur', () => {
-33    it('complète une adresse locale', () => {
-34      expect(normaliserServeur(' 192.168.1.20 ')).toBe('http://192.168.1.20:8000/api');
-35      expect(normaliserServeur('http://10.0.2.2:8000/api/')).toBe('http://10.0.2.2:8000/api');
-36    });
+41  describe('adresse du serveur', () => {
+42    it('complète une adresse locale', () => {
+43      expect(normaliserServeur(' 192.168.1.20 ')).toBe('http://192.168.1.20:8000/api');
+44      expect(normaliserServeur('http://10.0.2.2:8000/api/')).toBe('http://10.0.2.2:8000/api');
+45    });
 ```
 
 Complète une adresse locale.
 
 ```javascript
-37    it('impose HTTPS sur Internet', () => {
-38      expect(normaliserServeur('agrivision.example')).toBe('https://agrivision.example/api');
-39      expect(normaliserServeur('http://agrivision.example')).toBeNull();
-40      // Un nom public qui commence comme une adresse locale reste public.
-41      expect(normaliserServeur('http://10.exemple.com')).toBeNull();
-42      expect(normaliserServeur('n’importe quoi')).toBeNull();
-43    });
-44  });
+46    it('impose HTTPS sur Internet', () => {
+47      expect(normaliserServeur('agrivision.example')).toBe('https://agrivision.example/api');
+48      expect(normaliserServeur('http://agrivision.example')).toBeNull();
+49      // Un nom public qui commence comme une adresse locale reste public.
+50      expect(normaliserServeur('http://10.exemple.com')).toBeNull();
+51      expect(normaliserServeur('n’importe quoi')).toBeNull();
+52    });
+53  });
 ```
 
 HTTPS obligatoire sur Internet.
 
 ```javascript
-46  it('les textes restent lisibles sur le fond sombre', () => {
-47    const lumiere = (hexa) => [1, 3, 5].map((i) => parseInt(hexa.slice(i, i + 2), 16) / 255)
-48      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-49      .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
-50    const fond = lumiere(couleurs.fondHaut);
-51    for (const nom of ['texte', 'texteDoux', 'violetClair', 'cyan', 'saine', 'malade', 'doute']) {
-52      // 4,5 : contraste minimal recommandé (WCAG AA) pour un texte normal.
-53      expect((lumiere(couleurs[nom]) + 0.05) / (fond + 0.05)).toBeGreaterThan(4.5);
-54    }
-55  });
+55  it('les textes restent lisibles sur le fond sombre', () => {
+56    const lumiere = (hexa) => [1, 3, 5].map((i) => parseInt(hexa.slice(i, i + 2), 16) / 255)
+57      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+58      .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+59    const fond = lumiere(couleurs.fondHaut);
+60    for (const nom of ['texte', 'texteDoux', 'violetClair', 'cyan', 'saine', 'malade', 'doute']) {
+61      // 4,5 : contraste minimal recommandé (WCAG AA) pour un texte normal.
+62      expect((lumiere(couleurs[nom]) + 0.05) / (fond + 0.05)).toBeGreaterThan(4.5);
+63    }
+64  });
 ```
 
 Calcule le contraste des couleurs : 4,5 au minimum pour rester lisible.
@@ -1035,77 +1052,90 @@ Exemples pour le diagnostic complet.
 Une panne est expliquée.
 
 ```javascript
-89    it('annonce clairement un résultat simulé', async () => {
-90      await afficherResultat({ ...malade, simulation: true });
-91      expect(screen.getByText(fr.simulation)).toBeTruthy();
-92    });
-93  });
+89    it('un résultat incertain propose des maladies à comparer', async () => {
+90      await afficherResultat({
+91        ...malade, resultat: 'incertain', maladie: null, culture: null,
+92        possibles: [{ id: 7, nom: 'Alternariose' }],
+93      });
+94      await fireEvent.press(await screen.findByLabelText('Alternariose'));
+95      expect(navigation.navigate).toHaveBeenCalledWith('Fiche', { id: 7 });
+96    });
+```
+
+Un résultat incertain propose des maladies ; toucher un nom ouvre sa fiche.
+
+```javascript
+ 98    it('annonce clairement un résultat simulé', async () => {
+ 99      await afficherResultat({ ...malade, simulation: true });
+100      expect(screen.getByText(fr.simulation)).toBeTruthy();
+101    });
+102  });
 ```
 
 Résultat simulé annoncé.
 
 ```javascript
- 95  describe('inscription', () => {
- 96    it('vérifie la saisie avant l’envoi', async () => {
- 97      const demandes = simulerApi({});
- 98      await afficher(creerStore(), <Inscription navigation={navigation} />);
- 99      await fireEvent.press(screen.getByText(fr.creerCompte));
-100      expect(screen.getByText(fr.emailInvalide)).toBeTruthy();
-101      expect(demandes).toHaveLength(0);
-102    });
-103
-104    it('accepte une saisie correcte', () => {
-105      expect(verifier({ nom: 'A', email: ' a@b.ma ', mot_de_passe: '12345678' }, true)).toEqual({});
-106      expect(verifier({ nom: ' ', email: 'a@b', mot_de_passe: '123' }, true)).toEqual({
-107        nom: 'champObligatoire', email: 'emailInvalide', mot_de_passe: 'motDePasseCourt',
-108      });
-109    });
-110  });
+104  describe('inscription', () => {
+105    it('vérifie la saisie avant l’envoi', async () => {
+106      const demandes = simulerApi({});
+107      await afficher(creerStore(), <Inscription navigation={navigation} />);
+108      await fireEvent.press(screen.getByText(fr.creerCompte));
+109      expect(screen.getByText(fr.emailInvalide)).toBeTruthy();
+110      expect(demandes).toHaveLength(0);
+111    });
+112
+113    it('accepte une saisie correcte', () => {
+114      expect(verifier({ nom: 'A', email: ' a@b.ma ', mot_de_passe: '12345678' }, true)).toEqual({});
+115      expect(verifier({ nom: ' ', email: 'a@b', mot_de_passe: '123' }, true)).toEqual({
+116        nom: 'champObligatoire', email: 'emailInvalide', mot_de_passe: 'motDePasseCourt',
+117      });
+118    });
+119  });
 ```
 
 Inscription : contrôle avant envoi.
 
 ```javascript
-112  describe('fonctions de calcul', () => {
-113    it('filtre l’historique sans tenir compte des accents', () => {
-114      const liste = [malade, { id: 'y', resultat: 'saine', culture: 'Poivron' }];
-115      expect(filtrer(liste, null, 'MILDIÔU')).toEqual([malade]);
-116      expect(filtrer(liste, 'saine', '')).toHaveLength(1);
-117    });
+121  describe('fonctions de calcul', () => {
+122    it('filtre l’historique sans tenir compte des accents', () => {
+123      const liste = [malade, { id: 'y', resultat: 'saine', culture: 'Poivron' }];
+124      expect(filtrer(liste, null, 'MILDIÔU')).toEqual([malade]);
+125      expect(filtrer(liste, 'saine', '')).toHaveLength(1);
+126    });
 ```
 
 Recherche sans accents.
 
 ```javascript
-119    it('résume les statistiques', () => {
-120      expect(classer([
-121        { maladie: 'A', total: 2 }, { maladie: 'B', total: 3 }, { maladie: 'A', total: 4 },
-122      ])).toEqual([{ nom: 'A', valeur: 6 }, { nom: 'B', valeur: 3 }]);
-123      expect(moyennes([
-124        { version: 'v', total: 3, confiance: 0.9 }, { version: 'v', total: 1, confiance: 0.5 },
-125      ])[0].texte).toBe('80 %');
-126    });
+128    it('résume les statistiques', () => {
+129      expect(classer([
+130        { maladie: 'A', total: 2 }, { maladie: 'B', total: 3 }, { maladie: 'A', total: 4 },
+131      ])).toEqual([{ nom: 'A', valeur: 6 }, { nom: 'B', valeur: 3 }]);
+132      expect(moyennes([
+133        { version: 'v', total: 3, confiance: 0.9 }, { version: 'v', total: 1, confiance: 0.5 },
+134      ])[0].texte).toBe('80 %');
+135    });
 ```
 
 Calculs des statistiques.
 
 ```javascript
-128    it('traduit tous les textes en arabe', () => {
-129      expect(Object.keys(ar).sort()).toEqual(Object.keys(fr).sort());
-130      const variables = (texte) => (texte.match(/\{\w+\}/g) ?? []).sort();
-131      for (const cle of Object.keys(fr)) expect(variables(ar[cle])).toEqual(variables(fr[cle]));
-132      expect(traduire('fr', 'bonjour', { nom: 'Ali' })).toBe('Bonjour Ali');
-133    });
+137    it('traduit tous les textes en arabe', () => {
+138      expect(Object.keys(ar).sort()).toEqual(Object.keys(fr).sort());
+139      const variables = (texte) => (texte.match(/\{\w+\}/g) ?? []).sort();
+140      for (const cle of Object.keys(fr)) expect(variables(ar[cle])).toEqual(variables(fr[cle]));
+141      expect(traduire('fr', 'bonjour', { nom: 'Ali' })).toBe('Bonjour Ali');
+142    });
 ```
 
 **Chaque texte français existe en arabe**, avec les mêmes variables.
 
 ```javascript
-135    it('écrit les distances simplement', () => {
-136      expect(formaterDistance(314, 'fr')).toBe('310 m');
-137      expect(formaterDistance(4450, 'fr')).toMatch(/^4,[45] km$/);
-138    });
-139  });
+144    it('écrit les distances simplement', () => {
+145      expect(formaterDistance(314, 'fr')).toBe('310 m');
+146      expect(formaterDistance(4450, 'fr')).toMatch(/^4,[45] km$/);
+147    });
+148  });
 ```
 
 Distances.
@@ -1565,3 +1595,340 @@ Passe en arabe : l'application redémarre.
 ```
 
 Ouvre la galerie, prend la première photo et lance l'analyse.
+
+<a id="f-mobile-src-tests-ecouter-test-js"></a>
+
+## `mobile/src/tests/ecouter.test.js`
+
+**Rôle.** Bouton « Écouter ». La voix est remplacée par une fausse (voir `preparation.js`).
+
+```javascript
+ 1  /* global describe, it, expect, jest, beforeEach */
+ 2  import { act, fireEvent, render, screen } from '@testing-library/react-native';
+ 3  import * as Speech from 'expo-speech';
+ 4  import { Provider } from 'react-redux';
+ 5
+ 6  import Ecouter from '../composants/Ecouter';
+ 7  import ar from '../i18n/ar';
+ 8  import fr from '../i18n/fr';
+ 9  import { creerStore } from '../store';
+10  import { changerPreference } from '../store/preferences';
+```
+
+Imports.
+
+```javascript
+12  async function afficher(langue) {
+13    const store = creerStore();
+14    if (langue) await store.dispatch(changerPreference({ cle: 'langue', valeur: langue }));
+15    return render(<Provider store={store}><Ecouter phrases={['Mildiou', 'Couper']} /></Provider>);
+16  }
+17
+18  beforeEach(() => jest.clearAllMocks());
+```
+
+Affiche le bouton dans la langue voulue. Avant chaque test, les compteurs repartent de zéro.
+
+```javascript
+20  describe('écouter les conseils', () => {
+21    it('lit toutes les phrases, puis le bouton revient', async () => {
+22      await afficher();
+23      await fireEvent.press(screen.getByText(fr.ecouter));
+24      expect(Speech.speak.mock.calls.map(([texte]) => texte)).toEqual(['Mildiou', 'Couper']);
+25      expect(Speech.speak.mock.calls[0][1].language).toBe('fr-FR');
+26      expect(screen.getByText(fr.arreterLecture)).toBeTruthy();
+27      await act(async () => Speech.speak.mock.calls[1][1].onDone());
+28      expect(screen.getByText(fr.ecouter)).toBeTruthy();
+29    });
+```
+
+Toutes les phrases sont lues en français, puis le bouton revient à son état de départ.
+
+```javascript
+31    it('s’arrête quand on touche encore le bouton, ou quand on quitte l’écran', async () => {
+32      const { unmount } = await afficher();
+33      await fireEvent.press(screen.getByText(fr.ecouter));
+34      await fireEvent.press(screen.getByText(fr.arreterLecture));
+35      expect(Speech.stop).toHaveBeenCalledTimes(2); // avant la lecture, puis à l'arrêt
+36      await unmount();
+37      expect(Speech.stop).toHaveBeenCalledTimes(3);
+38    });
+```
+
+Un second appui arrête la voix ; quitter l'écran aussi.
+
+```javascript
+40    it('explique quoi faire si la voix arabe manque', async () => {
+41      await afficher('ar');
+42      await fireEvent.press(screen.getByText(ar.ecouter));
+43      expect(await screen.findByText(ar.erreur_voix_absente)).toBeTruthy();
+44      expect(Speech.speak).not.toHaveBeenCalled();
+45    });
+46  });
+```
+
+Pas de voix arabe : rien n'est lu, et l'utilisateur sait quoi faire.
+
+<a id="f-mobile-src-tests-meteo-test-js"></a>
+
+## `mobile/src/tests/meteo.test.js`
+
+**Rôle.** Carte météo de l'accueil.
+
+```javascript
+ 1  /* global describe, it, expect */
+ 2  import { fireEvent, render, screen } from '@testing-library/react-native';
+ 3  import { Provider } from 'react-redux';
+ 4
+ 5  import MeteoPlantes from '../composants/MeteoPlantes';
+ 6  import fr from '../i18n/fr';
+ 7  import { creerStore } from '../store';
+ 8  import { simulerApi } from './outils';
+ 9
+10  const jour = { date: '2027-01-15', min: 12, max: 18, pluie_mm: 3.6, heures_humides: 9, favorable: true };
+```
+
+Imports et une journée d'exemple.
+
+```javascript
+12  describe('carte météo', () => {
+13    const afficher = () => render(
+14      <Provider store={creerStore()}><MeteoPlantes latitude={33.5} longitude={-7.6} /></Provider>);
+```
+
+Raccourci d'affichage.
+
+```javascript
+16    it('ne demande rien avant l’accord, puis annonce le risque', async () => {
+17      const demandes = simulerApi({
+18        'GET /weather': () => [200, { mildiou: 'eleve', jours: [jour, jour, jour] }],
+19      });
+20      await afficher();
+21      expect(demandes).toHaveLength(0);
+22      await fireEvent.press(screen.getByText(fr.meteoActiver));
+23      expect(await screen.findByText(fr.meteo_eleve)).toBeTruthy();
+24      expect(screen.getAllByText('12° / 18°')).toHaveLength(3);
+25      expect(demandes).toHaveLength(1);
+26    });
+```
+
+Rien n'est demandé avant l'accord. Ensuite, le risque et les trois jours s'affichent.
+
+```javascript
+28    it('une panne n’annonce pas un risque faible', async () => {
+29      simulerApi({ 'GET /weather': () => [503, { erreur: 'meteo_indisponible' }] });
+30      await afficher();
+31      await fireEvent.press(screen.getByText(fr.meteoActiver));
+32      expect(await screen.findByText(fr.meteoErreur)).toBeTruthy();
+33      expect(screen.queryByText(fr.risque_faible)).toBeNull();
+34    });
+35  });
+```
+
+Service en panne : on ne dit jamais « risque faible ».
+
+<a id="f-mobile-src-tests-suivi-test-js"></a>
+
+## `mobile/src/tests/suivi.test.js`
+
+**Rôle.** Ce qui se passe après le diagnostic, et la lecture de la carte.
+
+```javascript
+ 1  /* global describe, it, expect, jest, beforeEach */
+ 2  // Ce qui se passe après le diagnostic, et la lecture de la carte.
+ 3  import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+ 4  import { Share } from 'react-native';
+ 5  import { Provider } from 'react-redux';
+ 6
+ 7  import CarteFoyers from '../ecrans/CarteFoyers';
+ 8  import Resultat from '../ecrans/Resultat';
+ 9  import { traduire } from '../i18n';
+10  import fr from '../i18n/fr';
+11  import { evaluerRisque } from '../services/risque';
+12  import * as local from '../stockage/baseLocale';
+13  import { creerStore } from '../store';
+14  import { chargerHistorique } from '../store/historique';
+15  import { connecter } from '../store/session';
+16  import { changerSuivi, chargerSuivis, cleSuivis } from '../store/suivis';
+17  import { malade, session, simulerApi } from './outils';
+```
+
+Imports.
+
+```javascript
+19  jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+20  jest.mock('@react-navigation/native', () => ({
+21    ...jest.requireActual('@react-navigation/native'), useIsFocused: () => true,
+22  }));
+23
+24  const navigation = { navigate: jest.fn() };
+25  const fiche = {
+26    nom: 'Mildiou de la tomate', culture: 'Tomate', symptomes: ['Taches sombres', 'Feutrage blanc'],
+27    causes: ['Humidité'], traitements: ['Retirer les feuilles', 'Aérer les plants'],
+28  };
+29  const foyer = (id, distance_m, statut, maladie = { id: 4, nom: 'Mildiou de la tomate' }) => ({
+30    id, distance_m, statut, maladie, latitude: 33.5, longitude: -7.6, commentaire: '',
+31    date: '2027-01-15T10:00:00Z', est_le_mien: false,
+32  });
+```
+
+Remplace la carte, puis prépare une fiche et des foyers inventés.
+
+```javascript
+34  async function ouvrir(routes) {
+35    const store = creerStore();
+36    simulerApi({ 'POST /auth/login': () => [200, session], 'GET /diseases/4': () => [200, fiche],
+37      'GET /diseases': () => [200, []], ...routes });
+38    await store.dispatch(connecter({ email: 'a', mot_de_passe: 'b' }));
+39    return store;
+40  }
+41  async function afficherResultat(diagnostic = malade, routes) {
+42    const store = await ouvrir(routes);
+43    await local.ecrireDiagnostic(1, diagnostic);
+44    await store.dispatch(chargerHistorique());
+45    await render(<Provider store={store}><Resultat navigation={navigation} route={{ params: { id: 'x' } }} /></Provider>);
+46    return store;
+47  }
+48
+49  beforeEach(() => { local.toutEffacer(); navigation.navigate.mockClear(); });
+```
+
+Raccourcis : ouvrir une session, afficher un résultat.
+
+```javascript
+51  describe('plan d’action', () => {
+52    it('une étape cochée démarre le suivi et reste enregistrée', async () => {
+53      const store = await afficherResultat();
+54      await fireEvent.press(await screen.findByLabelText('Retirer les feuilles'));
+55      expect(await screen.findByText('1/2')).toBeTruthy();
+56      expect(screen.getByLabelText('Retirer les feuilles').props.accessibilityState.checked).toBe(true);
+57      await waitFor(async () => expect((await local.lireReglage(cleSuivis(1))).x.faites).toHaveLength(1));
+58      const { controle } = store.getState().suivis.plantes.x;
+59      expect(Math.round((Date.parse(controle) - Date.now()) / 86400000)).toBe(7);
+60      await fireEvent.press(screen.getByText(fr.marquerGuerie));
+61      expect(await screen.findByText(fr.planGuerie)).toBeTruthy();
+62    });
+```
+
+Cocher une étape crée le suivi, l'enregistre et prévoit un contrôle dans 7 jours.
+
+```javascript
+64    it('à la date de contrôle, propose une nouvelle photo', async () => {
+65      await local.ecrireReglage(cleSuivis(1), {
+66        x: { faites: [], total: 2, guerie: false, controle: '2020-01-01T00:00:00Z' },
+67      });
+68      const store = await afficherResultat();
+69      await store.dispatch(chargerSuivis());
+70      await fireEvent.press(await screen.findByText(fr.controler));
+71      expect(navigation.navigate).toHaveBeenCalledWith('Onglets', { screen: 'Scan' });
+72      // La plante ne va pas mieux : le contrôle est repoussé d'une semaine.
+73      await fireEvent.press(screen.getByText(fr.pasMieux));
+74      await waitFor(() => expect(screen.queryByText(fr.controleMaintenant)).toBeNull());
+75      expect(Date.parse(store.getState().suivis.plantes.x.controle)).toBeGreaterThan(Date.now());
+76    });
+```
+
+Le jour du contrôle, l'application propose une photo. « Pas mieux » repousse la date.
+
+```javascript
+78    it('un nouveau suivi n’efface pas les anciens', async () => {
+79      const ancien = { faites: ['a'], total: 1, guerie: false, controle: '2027-01-01T00:00:00Z' };
+80      await local.ecrireReglage(cleSuivis(1), { ancien });
+81      const store = await ouvrir();
+82      await store.dispatch(changerSuivi({ id: 'x', champs: { faites: ['b'], total: 3 } }));
+83      expect(Object.keys(await local.lireReglage(cleSuivis(1)))).toEqual(['ancien', 'x']);
+84    });
+```
+
+Un nouveau suivi garde les anciens.
+
+```javascript
+86    it('partage les conseils', async () => {
+87      const partage = jest.spyOn(Share, 'share').mockResolvedValue({});
+88      await afficherResultat();
+89      await fireEvent.press(await screen.findByText(fr.partager));
+90      expect(partage.mock.calls[0][0].message).toContain('• Retirer les feuilles');
+91    });
+```
+
+Le message partagé contient les conseils.
+
+```javascript
+ 93    const complet = {
+ 94      est_une_plante: true, plante: 'Rosier', nom_scientifique: '', etat: 'maladie', probleme: 'Rouille',
+ 95      certitude: 'elevee', gravite: 'faible', resume: 'Un champignon.', symptomes: [], causes: ['Pluie'],
+ 96      traitements: ['Couper'], prevention: [], autres_possibilites: [], maladie: null,
+ 97    };
+ 98    const incertain = { ...malade, resultat: 'incertain', maladie: null, complet_disponible: true };
+ 99
+100    it('le diagnostic complet a aussi son plan, et ses détails s’ouvrent', async () => {
+101      await local.ecrireReglage('complet:x:fr', complet);
+102      await afficherResultat(incertain);
+103      expect(await screen.findByLabelText('Couper')).toBeTruthy();
+104      expect(screen.queryByText('Pluie')).toBeNull();
+105      expect(screen.queryByText(fr.signalerFoyer)).toBeNull(); // la rouille n'a pas de fiche
+106      await fireEvent.press(screen.getByText(fr.causes));
+107      expect(await screen.findByText('Pluie')).toBeTruthy();
+108    });
+```
+
+Le diagnostic complet a aussi son plan. Une maladie sans fiche ne se signale pas.
+
+```javascript
+110    it('un foyer reconnu seulement par l’IA en ligne peut être signalé', async () => {
+111      await local.ecrireReglage('complet:x:fr', { ...complet, maladie: malade.maladie });
+112      await afficherResultat(incertain);
+113      await fireEvent.press(await screen.findByText(fr.signalerFoyer));
+114      expect(navigation.navigate).toHaveBeenCalledWith('Signalement', { id: 'x' });
+115    });
+116  });
+```
+
+Une maladie de nos fiches reconnue par Gemini peut être signalée.
+
+```javascript
+118  describe('risque de la zone', () => {
+119    it('dépend de la distance et de la confirmation', () => {
+120      expect(evaluerRisque([]).niveau).toBe('faible');
+121      expect(evaluerRisque([foyer('a', 40000, 'en_attente')]).niveau).toBe('faible');
+122      expect(evaluerRisque([foyer('a', 40000, 'confirme')]).niveau).toBe('moyen');
+123      expect(evaluerRisque([foyer('a', 5000, 'en_attente')]).niveau).toBe('moyen');
+124      expect(evaluerRisque([foyer('a', 5000, 'confirme')]).niveau).toBe('eleve');
+125    });
+```
+
+Les cinq cas du niveau de risque.
+
+```javascript
+127    const mosaique = { id: 9, nom: 'Mosaïque' };
+128    const foyers = [foyer('a', 12000, 'en_attente'), foyer('b', 3800, 'confirme', mosaique),
+129      foyer('c', 20000, 'en_attente')];
+130
+131    it('la carte résume la zone et mène au foyer le plus proche', async () => {
+132      const store = await ouvrir({
+133        'GET /reports': () => [200, { foyers }],
+134        'GET /diseases/9': () => [200, { ...fiche, nom: 'Mosaïque' }],
+135      });
+136      await render(<Provider store={store}><CarteFoyers navigation={navigation} route={{}} /></Provider>);
+137      expect(await screen.findByText(fr.risque_eleve)).toBeTruthy();
+138      expect(screen.getByText(traduire('fr', 'maladieDominante', { maladie: 'Mildiou de la tomate', total: 2 }))).toBeTruthy();
+139      await fireEvent.press(screen.getByLabelText(`${fr.plusProche} : 3,8 km`));
+140      expect(await screen.findByText('• Taches sombres')).toBeTruthy();
+141      await fireEvent.press(screen.getByText(fr.voirFiche));
+142      expect(navigation.navigate).toHaveBeenCalledWith('Fiche', { id: 9 });
+143    });
+```
+
+La carte résume la zone, et la case « plus proche » ouvre le bon foyer.
+
+```javascript
+145    it('sans réseau, n’annonce jamais un risque faible', async () => {
+146      const store = await ouvrir();
+147      await render(<Provider store={store}><CarteFoyers navigation={navigation} route={{}} /></Provider>);
+148      expect(await screen.findByText(fr.erreur_reseau)).toBeTruthy();
+149      expect(screen.queryByText(fr.risque_faible)).toBeNull();
+150    });
+151  });
+```
+
+Sans réseau, aucun risque n'est annoncé.
