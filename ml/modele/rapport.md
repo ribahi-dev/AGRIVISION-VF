@@ -5,16 +5,16 @@ Entraîné le 22/12/2026 sur PlantVillage et sur les photos d'olivier d'Uğuz : 
 | Mesure sur le jeu de test | Valeur |
 | --- | --- |
 | Précision globale (objectif ≥ 90 %) | 99.05 % |
-| Seuil de confiance | 0.80 |
-| Réponses acceptées au-dessus du seuil | 95.0 % |
-| Précision des réponses acceptées | 99.89 % |
+| Seuil de confiance | 0.85 |
+| Réponses acceptées au-dessus du seuil | 92.5 % |
+| Précision des réponses acceptées | 99.94 % |
 | Plantes malades classées saines | 5 sur 3213 |
-| ... dont au-dessus du seuil | 1 |
+| ... dont au-dessus du seuil | 0 |
 | Précision sur les trois classes d'olivier | 98.33 % |
-| Autres plantes refusées (espèces jamais vues : Apple, Grape, Strawberry) | 84.5 % |
-| Les mêmes, posées sur un papier clair | 88.3 % |
-| Tomate, pomme de terre, poivron sur papier clair | 98.8 % (85 % acceptées) |
-| Olivier sur table en bois, fond jamais appris | 98.4 % (92 % acceptées) |
+| Autres plantes refusées (espèces jamais vues : Apple, Grape, Strawberry) | 87.9 % |
+| Les mêmes, posées sur un papier clair | 90.9 % |
+| Tomate, pomme de terre, poivron sur papier clair | 99.1 % (81 % acceptées) |
+| Olivier sur table en bois, fond jamais appris | 98.9 % (89 % acceptées) |
 | Temps d'inférence ONNX sur processeur (médiane) | 8 ms |
 
 Toutes les images sont prises sur fond uni, une feuille à la fois. **La précision sur de

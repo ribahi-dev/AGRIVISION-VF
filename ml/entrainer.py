@@ -29,15 +29,14 @@ CULTURES = ("Tomato", "Potato", "Pepper")
 # Photos d'autres plantes : le modèle apprend à répondre « je ne connais pas ».
 AUTRE = "Autre"
 ESPECES_DE_TEST = ("Apple", "Grape", "Strawberry")  # jamais montrées pendant l'apprentissage
-AUTRES_PAR_CLASSE = 400
-MAXIMUM_PAR_CLASSE = 1500  # au-delà, une classe n'apprend plus rien et ralentit tout
+AUTRES_PAR_CLASSE = 150
 PART_SUR_PAPIER = 0.3  # photos PlantVillage dont on change le fond pendant l'apprentissage
 TAILLE = 224
 MOYENNE, ECART_TYPE = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 # Poids appris sur ImageNet, publiés par les auteurs de timm.
 POIDS = ("https://github.com/huggingface/pytorch-image-models/releases/download/"
          "v0.1-weights/mobilenetv3_large_100_ra-f55367f5.pth")
-SEUIL_MINIMUM = 0.8
+SEUIL_MINIMUM = 0.85
 PRECISION_VOULUE = 0.99
 
 
@@ -83,12 +82,6 @@ def separer(dossier, olivier, graine=2027):
     for classe, groupes in par_classe.items():
         repartir(groupes, len(classes), graine, parties)
         classes.append(classe)
-    vues, limite = Counter(), []
-    for photo, numero in random.Random(graine).sample(parties["train"], len(parties["train"])):
-        vues[numero] += 1
-        if vues[numero] <= MAXIMUM_PAR_CLASSE:
-            limite.append((photo, numero))
-    parties["train"] = limite
     ajouter_autres(dossier, parties, len(classes), graine)
     parties["bois"] = [(f, classes.index(classe)) for f, classe in sur_bois]
     return [*classes, AUTRE], parties
@@ -105,7 +98,7 @@ def ajouter_autres(dossier, parties, numero, graine):
         random.Random(graine).shuffle(fichiers)
         images = [(f, numero) for f in fichiers[:AUTRES_PAR_CLASSE]]
         if sous_dossier.name.startswith(ESPECES_DE_TEST):
-            parties["autres"] += images[:150]
+            parties["autres"] += images
         else:
             coupure = int(0.85 * len(images))
             parties["train"] += images[:coupure]
@@ -127,7 +120,7 @@ def poser_sur_papier(fichier, hasard, etirer=False):
     feuille = Image.open(feuille_detouree(fichier)).convert("RGB")
     masque = Image.fromarray((np.asarray(feuille).max(2) > 25).astype(np.uint8) * 255)
     masque = masque.filter(ImageFilter.MedianFilter(5))
-    largeur = hasard.uniform(0.3, 1) if etirer and hasard.random() < 0.5 else 1
+    largeur = hasard.uniform(0.3, 1) if etirer else 1
     taille = hasard.uniform(0.5, 1) * 256
     dimensions = (max(8, int(taille * largeur)), int(taille))
     angle = hasard.uniform(0, 360)
@@ -225,7 +218,7 @@ def probabilites(modele, images, appareil, workers, papier=0, autre=None):
 
 # ── Évaluation ───────────────────────────────────────────────────────────────
 def choisir_seuil(p, y):
-    """Plus petit seuil (0,80 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
+    """Plus petit seuil (0,85 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
     confiance, juste = p.max(1), p.argmax(1) == y
     for seuil in np.arange(SEUIL_MINIMUM, 0.96, 0.01):
         if juste[confiance >= seuil].mean() >= PRECISION_VOULUE:
@@ -345,7 +338,6 @@ def main():
     }
 
     o.sortie.mkdir(parents=True, exist_ok=True)
-    torch.save(modele.state_dict(), o.sortie / "modele.pt")  # pour reprendre l'apprentissage
     exporter(modele, o.sortie / "modele.onnx")
     duree = verifier_onnx(modele, o.sortie / "modele.onnx", parties["test"])
     precision, texte = rapport(classes, effectifs, o.epoques, p, y, fonds, seuil, duree)

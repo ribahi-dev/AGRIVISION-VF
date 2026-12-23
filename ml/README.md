@@ -41,7 +41,7 @@ Relancer ensuite l'API et le worker : `docker compose --profile simple restart a
 4. **Équilibrer.** Il y a 5 357 photos d'une maladie de la tomate, mais 152 de pommes de terre
    saines. Une erreur sur une classe rare compte donc davantage.
 5. **Choisir le seuil.** Sous ce seuil, l'application répond « résultat incertain ». C'est le plus
-   petit seuil, à partir de 0,80, qui donne 99 % de bonnes réponses sur la partie validation.
+   petit seuil, à partir de 0,85, qui donne 99 % de bonnes réponses sur la partie validation.
 6. **Refuser les autres plantes.** La 19e classe, « Autre », apprend avec des feuilles d'autres espèces.
    La pomme, la vigne et la fraise en sont exclues : elles servent à mesurer le refus sur des plantes
    que le modèle n'a jamais vues.
@@ -61,7 +61,7 @@ les photos exactement comme pendant l'entraînement ?
 
 PlantVillage contient des feuilles photographiées en laboratoire, sur fond uni. Les résultats au champ
 seront moins bons. Avant la soutenance, prenez 50 à 100 photos réelles et comparez.
-Le modèle refuse 95,8 % des feuilles d'espèces jamais vues, donc quelques-unes reçoivent encore une
+Le modèle refuse 87,9 % des feuilles d'espèces jamais vues, donc quelques-unes reçoivent encore une
 réponse fausse.
 
 ## Source des données

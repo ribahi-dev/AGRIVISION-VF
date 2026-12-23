@@ -63,15 +63,16 @@ jointure et la fenêtre lisent toute la table : l'index ne change presque rien, 
 
 ## 4. Modèle d'IA
 
-Mesuré sur 3 385 photos dont aucune feuille n'a servi à l'apprentissage.
+Mesuré sur 3 805 photos dont aucune feuille n'a servi à l'apprentissage, avec un seuil de confiance de 0,85.
 
 | Mesure | Résultat |
 | --- | --- |
-| Précision globale (objectif : 90 %) | 99,20 % |
-| Réponses « incertain » | 4,6 % |
-| Bonnes réponses quand l'application répond | 99,88 % |
-| Plantes malades classées saines | 3 sur 2 908 (et l'application répond alors « incertain ») |
-| Feuilles d'autres plantes refusées (pomme, vigne, fraise, jamais vues) | 95,8 % |
+| Précision globale (objectif : 90 %) | 99,05 % |
+| Précision sur les 420 photos d'olivier | 98,33 % |
+| Réponses « incertain » | 7,5 % |
+| Bonnes réponses quand l'application répond | 99,94 % |
+| Plantes malades classées saines | 5 sur 3 213 (et l'application répond alors « incertain ») |
+| Feuilles d'autres plantes refusées (pomme, vigne, fraise, jamais vues) | 87,9 % |
 | Images sans plante refusées (160 : bruit, couleurs unies) | 100 % |
 | Calcul d'une réponse sur processeur | 8 ms |
 
@@ -79,6 +80,11 @@ L'API et le programme d'entraînement donnent la même réponse sur 300 photos c
 
 Un premier modèle, sans classe « Autre » et avec un seuil de 0,60, était un peu plus précis (99,38 %),
 mais il répondait à 44 % des feuilles d'autres plantes. Nous avons préféré un modèle plus prudent.
+
+Ajouter l'olivier a un prix : le modèle précédent, sans olivier, refusait 95,8 % des autres plantes. Nous
+avons donc relevé le seuil de 0,80 à 0,85 (84,5 % de refus à 0,80). Un réentraînement avec plus d'autres
+plantes n'a pas fait mieux (98,61 % de précision, 87,5 % de refus) et n'a pas été gardé. Pour les erreurs
+qui restent, l'application propose toujours de faire vérifier la plante par Gemini.
 
 **Attention :** ces photos sont prises en laboratoire, comme celles de l'apprentissage. Au champ, la
 précision sera plus faible, et nous ne l'avons pas encore mesurée.

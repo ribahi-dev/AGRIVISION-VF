@@ -1,5 +1,5 @@
 {
-  "version": "mobilenetv3-20261222c",
+  "version": "mobilenetv3-20261222d",
   "classes": [
     "Pepper,_bell___Bacterial_spot",
     "Pepper,_bell___healthy",
@@ -22,6 +22,6 @@
     "Autre"
   ],
   "taille": 224,
-  "seuil": 0.8,
+  "seuil": 0.85,
   "precision_test": 0.9905
 }
