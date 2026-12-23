@@ -28,6 +28,8 @@ export const ecrireReglage = async (cle, valeur) =>
   ecrire('reglage', { ...lire('reglage'), [cle]: valeur });
 
 export async function effacerUtilisateur(utilisateurId) {
+  const { [`suivis:${utilisateurId}`]: _, ...reglages } = lire('reglage');
+  ecrire('reglage', reglages);
   for (const table of ['diagnostic', 'signalement']) {
     const lignes = Object.entries(lire(table));
     ecrire(table, Object.fromEntries(lignes.filter(([, l]) => l.utilisateurId !== utilisateurId)));

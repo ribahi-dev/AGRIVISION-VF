@@ -25,6 +25,10 @@ export const PAGE = `<!DOCTYPE html>
 .leaflet-control-attribution { background: rgba(7,7,15,.7) !important; color: #A9AFCB; }
 .leaflet-control-attribution a { color: #B7A1FF; }
 .foyer { filter: drop-shadow(0 0 7px currentColor); }
+/* Un foyer confirmé respire : on le repère tout de suite. */
+@keyframes respirer { 50% { stroke-width: 9; stroke-opacity: .35; } }
+.confirme { animation: respirer 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .confirme { animation: none; } }
 </style>
 </head>
 <body>
@@ -85,7 +89,7 @@ function afficher(donnees) {
   for (const f of foyers || []) {
     // Contour en pointillé : foyer non confirmé.
     L.circleMarker([f.latitude, f.longitude], {
-      className: 'foyer', radius: 9, weight: 2.5, color: COULEURS[f.statut], fillColor: COULEURS[f.statut],
+      className: 'foyer ' + f.statut, radius: 9, weight: 2.5, color: COULEURS[f.statut], fillColor: COULEURS[f.statut],
       fillOpacity: f.statut === 'confirme' ? 0.85 : 0.25,
       dashArray: f.statut === 'confirme' ? null : '4 4', bubblingMouseEvents: false,
     }).on('click', () => envoyer({ type: 'foyer', id: f.id })).addTo(calques);

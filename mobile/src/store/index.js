@@ -6,9 +6,10 @@ import foyers from './foyers';
 import historique from './historique';
 import preferences from './preferences';
 import session, { sessionExpiree } from './session';
+import suivis from './suivis';
 
 export const creerStore = () => {
-  const store = configureStore({ reducer: { session, historique, foyers, preferences } });
+  const store = configureStore({ reducer: { session, historique, foyers, preferences, suivis } });
   ecouterSession({
     changement: (jetons) =>
       ecrireSession({ jetons, utilisateur: store.getState().session.utilisateur }),
