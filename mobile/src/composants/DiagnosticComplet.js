@@ -55,7 +55,7 @@ function Partie({ cle, icone, teinte, lignes, ouverteAuDepart }) {
   );
 }
 
-function Contenu({ complet: c, diagnostic, onControler }) {
+function Contenu({ complet: c, diagnostic, onControler, onSignaler }) {
   const t = useT();
   if (!c.est_une_plante) {
     return <Message ton="doute">{`${t('pasUnePlante')} ${t('pasUnePlanteAide')}`}</Message>;
@@ -63,6 +63,8 @@ function Contenu({ complet: c, diagnostic, onControler }) {
   const couleur = COULEURS_ETAT[c.etat] ?? couleurs.malade;
   // Pour une maladie connue de notre modèle, l'écran montre déjà le plan de sa fiche.
   const plan = c.etat !== 'saine' && c.traitements.length > 0 && diagnostic.resultat !== 'malade';
+  // Notre modèle a hésité, mais l'IA en ligne a reconnu une maladie de nos fiches.
+  const signalable = c.maladie && diagnostic.resultat === 'incertain';
   return (
     <>
       <Entree>
@@ -86,6 +88,9 @@ function Contenu({ complet: c, diagnostic, onControler }) {
             onControler={onControler} />
         </Entree>
       )}
+      {signalable && (
+        <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')} onPress={onSignaler} />
+      )}
       {PARTIES.filter(([cle]) => c[cle].length > 0 && !(plan && cle === 'traitements')).map(([cle, icone, teinte], rang) => (
         <Entree key={cle} rang={rang + 2}>
           <Partie cle={cle} icone={icone} teinte={teinte} lignes={c[cle]}
@@ -97,7 +102,7 @@ function Contenu({ complet: c, diagnostic, onControler }) {
   );
 }
 
-export default function DiagnosticComplet({ diagnostic, onControler }) {
+export default function DiagnosticComplet({ diagnostic, onControler, onSignaler }) {
   const t = useT();
   const langue = useLangue();
   const dispatch = useDispatch();
@@ -126,7 +131,7 @@ export default function DiagnosticComplet({ diagnostic, onControler }) {
     if (accord || resultat !== 'incertain') await demander(false);
   }
 
-  if (complet) return <Contenu complet={complet} diagnostic={diagnostic} onControler={onControler} />;
+  if (complet) return <Contenu complet={complet} diagnostic={diagnostic} onControler={onControler} onSignaler={onSignaler} />;
   if (charge) {
     return (
       <View accessibilityLiveRegion="polite" style={styles.attente}>

@@ -12,6 +12,7 @@ Un **test automatique** est un petit programme qui utilise notre code et vérifi
 - [backend/core/tests/test_expert.py](#f-backend-core-tests-test-expert-py)
 - [backend/core/tests/test_foyers.py](#f-backend-core-tests-test-foyers-py)
 - [backend/core/tests/test_securite.py](#f-backend-core-tests-test-securite-py)
+- [backend/core/tests/test_meteo.py](#f-backend-core-tests-test-meteo-py)
 
 <a id="f-backend-core-tests-base-py"></a>
 
@@ -443,92 +444,111 @@ Sans modèle, la réponse annonce « simulation » et reste stable.
 Avec le **vrai** modèle : ses classes correspondent exactement à celles de PostgreSQL, les probabilités font 1, et un fond vert uni est jugé incertain.
 
 ```python
-66      def test_renvoi_sans_doublon(self):
-67          identifiant = str(uuid.uuid4())
-68          self.assertEqual(self.envoyer(None, id=identifiant).status_code, 201)
-69          self.assertEqual(self.envoyer(None, id=identifiant).status_code, 200)
-70          self.assertEqual(Diagnostic.objects.count(), 1)
-71          autre = self.compte("sara")
-72          self.assertEqual(self.envoyer(None, client=autre, id=identifiant).status_code, 409)
+66      def test_maladies_a_comparer(self):
+67          scores = {"Tomato___Early_blight": 0.4, "Tomato___Late_blight": 0.35,
+68                    "Tomato___healthy": 0.2, "Tomato___Leaf_Mold": 0.04, ia.AUTRE: 0.01}
+69          attendu = ["Tomato___Early_blight", "Tomato___Late_blight"]
+70          self.assertEqual(ia.autres_possibles(scores, None), attendu)
+71          self.assertEqual(ia.autres_possibles(scores, attendu[0]), attendu[1:])
+72          self.assertEqual(ia.autres_possibles(scores | {ia.AUTRE: 0.5}, None), [])
+73
+74          hesitant = prediction(None)
+75          hesitant.possibles = attendu
+76          with patch("core.vues.diagnostics.ia.predire", return_value=hesitant):
+77              reponse = self.client_api.post("/api/scans", {"image": photo()}).json()
+78          noms = [Maladie.objects.get(code_classe=c).nom for c in attendu]
+79          self.assertEqual([m["nom"] for m in reponse["possibles"]], noms)
+```
+
+Les maladies à comparer sont triées, sans plante saine ni maladie déjà annoncée. Elles arrivent bien dans la réponse de l'API.
+
+```python
+81      def test_renvoi_sans_doublon(self):
+82          identifiant = str(uuid.uuid4())
+83          self.assertEqual(self.envoyer(None, id=identifiant).status_code, 201)
+84          self.assertEqual(self.envoyer(None, id=identifiant).status_code, 200)
+85          self.assertEqual(Diagnostic.objects.count(), 1)
+86          autre = self.compte("sara")
+87          self.assertEqual(self.envoyer(None, client=autre, id=identifiant).status_code, 409)
 ```
 
 Renvoyer la même photo ne crée pas de doublon. L'identifiant d'un autre donne 409.
 
 ```python
-74      def test_fichiers_refuses(self):
-75          faux = io.BytesIO(b"<?php echo 1; ?>")
-76          faux.name = "photo.jpg"
-77          self.assertEqual(self.client_api.post("/api/scans", {"image": faux}).status_code, 400)
-78          gif = photo(format="GIF")
-79          self.assertEqual(self.client_api.post("/api/scans", {"image": gif}).status_code, 400)
-80          with self.settings(TAILLE_IMAGE_MAX=10):
-81              lourde = self.client_api.post("/api/scans", {"image": photo()})
-82          self.assertEqual(lourde.status_code, 400)
+89      def test_fichiers_refuses(self):
+90          faux = io.BytesIO(b"<?php echo 1; ?>")
+91          faux.name = "photo.jpg"
+92          self.assertEqual(self.client_api.post("/api/scans", {"image": faux}).status_code, 400)
+93          gif = photo(format="GIF")
+94          self.assertEqual(self.client_api.post("/api/scans", {"image": gif}).status_code, 400)
+95          with self.settings(TAILLE_IMAGE_MAX=10):
+96              lourde = self.client_api.post("/api/scans", {"image": photo()})
+97          self.assertEqual(lourde.status_code, 400)
 ```
 
 Refus d'un faux fichier, d'un format non prévu et d'une photo trop lourde.
 
 ```python
-84      def test_gps_de_la_photo_efface(self):
-85          exif = Image.Exif()
-86          exif.get_ifd(0x8825)[1] = "N"
-87          exif[0x8825] = {1: "N", 2: (33.0, 34.0, 0.0)}
-88          with patch("core.vues.diagnostics.ia.predire", return_value=prediction(None)):
-89              self.client_api.post("/api/scans", {"image": photo(exif=exif)})
-90          enregistree = Image.open(settings.MEDIA_ROOT / Diagnostic.objects.get().chemin_image)
-91          self.assertEqual(len(enregistree.getexif()), 0)
+ 99      def test_gps_de_la_photo_efface(self):
+100          exif = Image.Exif()
+101          exif.get_ifd(0x8825)[1] = "N"
+102          exif[0x8825] = {1: "N", 2: (33.0, 34.0, 0.0)}
+103          with patch("core.vues.diagnostics.ia.predire", return_value=prediction(None)):
+104              self.client_api.post("/api/scans", {"image": photo(exif=exif)})
+105          enregistree = Image.open(settings.MEDIA_ROOT / Diagnostic.objects.get().chemin_image)
+106          self.assertEqual(len(enregistree.getexif()), 0)
 ```
 
 La position GPS cachée dans la photo a disparu du fichier enregistré.
 
 ```python
- 93      def test_diagnostics_prives(self):
- 94          identifiant = self.envoyer("Tomato___Late_blight").json()["id"]
- 95          autre = self.compte("sara")
- 96          for url in (f"/api/scans/{identifiant}", f"/api/scans/{identifiant}/image"):
- 97              self.assertEqual(self.client_api.get(url).status_code, 200)
- 98              self.assertEqual(autre.get(url).status_code, 404)
- 99          self.assertEqual(autre.get("/api/scans").json()["count"], 0)
-100          self.assertEqual(self.client_api.get("/api/scans").json()["count"], 1)
+108      def test_diagnostics_prives(self):
+109          identifiant = self.envoyer("Tomato___Late_blight").json()["id"]
+110          autre = self.compte("sara")
+111          for url in (f"/api/scans/{identifiant}", f"/api/scans/{identifiant}/image"):
+112              self.assertEqual(self.client_api.get(url).status_code, 200)
+113              self.assertEqual(autre.get(url).status_code, 404)
+114          self.assertEqual(autre.get("/api/scans").json()["count"], 0)
+115          self.assertEqual(self.client_api.get("/api/scans").json()["count"], 1)
 ```
 
 Les diagnostics d'une personne sont invisibles pour les autres.
 
 ```python
-102      def test_contrainte_de_coherence(self):
-103          modele = ModeleIA.objects.create(version="v")
-104          with self.assertRaises(IntegrityError), transaction.atomic():
-105              Diagnostic.objects.create(
-106                  utilisateur=self.client_api.utilisateur, resultat="malade", modele=modele,
-107                  chemin_image="x", confiance=0.9, date=timezone.now(),
-108              )
+117      def test_contrainte_de_coherence(self):
+118          modele = ModeleIA.objects.create(version="v")
+119          with self.assertRaises(IntegrityError), transaction.atomic():
+120              Diagnostic.objects.create(
+121                  utilisateur=self.client_api.utilisateur, resultat="malade", modele=modele,
+122                  chemin_image="x", confiance=0.9, date=timezone.now(),
+123              )
 ```
 
 La base elle-même refuse un diagnostic « malade » sans maladie.
 
 ```python
-111  class TestFiches(TestApi):
-112      def test_cache_puis_modification(self):
-113          omar, admin = self.compte("omar"), self.compte("chef", role="administrateur")
-114          url = f"/api/diseases/{self.mildiou.id}"
-115          self.assertEqual(omar.get(url).json()["source"], "mongodb")
-116          self.assertEqual(omar.get(url).json()["source"], "redis")
-117          self.assertEqual(omar.patch(url, {"causes": ["x"]}, format="json").status_code, 403)
-118          self.assertEqual(admin.patch(url, {"causes": ["Pluie"]}, format="json").status_code, 200)
-119          self.assertEqual(omar.get(url).json()["causes"], ["Pluie"])
+126  class TestFiches(TestApi):
+127      def test_cache_puis_modification(self):
+128          omar, admin = self.compte("omar"), self.compte("chef", role="administrateur")
+129          url = f"/api/diseases/{self.mildiou.id}"
+130          self.assertEqual(omar.get(url).json()["source"], "mongodb")
+131          self.assertEqual(omar.get(url).json()["source"], "redis")
+132          self.assertEqual(omar.patch(url, {"causes": ["x"]}, format="json").status_code, 403)
+133          self.assertEqual(admin.patch(url, {"causes": ["Pluie"]}, format="json").status_code, 200)
+134          self.assertEqual(omar.get(url).json()["causes"], ["Pluie"])
 ```
 
 Première lecture depuis MongoDB, deuxième depuis Redis. Après une modification, la nouvelle version s'affiche.
 
 ```python
-121      def test_langue_et_panne_de_redis(self):
-122          omar = self.compte("omar")
-123          url = f"/api/diseases/{self.mildiou.id}?langue=ar"
-124          with patch("core.fiches.cache", side_effect=PanneRedis):
-125              fiche = omar.get(url).json()
-126          self.assertEqual((fiche["langue"], fiche["source"]), ("ar", "mongodb"))
-127          self.assertEqual(len(omar.get("/api/diseases").json()), 14)
-128          self.assertEqual(omar.get("/api/diseases/999999").status_code, 404)
+136      def test_langue_et_panne_de_redis(self):
+137          omar = self.compte("omar")
+138          url = f"/api/diseases/{self.mildiou.id}?langue=ar"
+139          with patch("core.fiches.cache", side_effect=PanneRedis):
+140              fiche = omar.get(url).json()
+141          self.assertEqual((fiche["langue"], fiche["source"]), ("ar", "mongodb"))
+142          self.assertEqual(len(omar.get("/api/diseases").json()), 14)
+143          self.assertEqual(omar.get("/api/diseases/999999").status_code, 404)
 ```
 
 Fiche en arabe, même avec Redis en panne. 14 maladies au total.
@@ -540,162 +560,231 @@ Fiche en arabe, même avec Redis en panne. 14 maladies au total.
 **Rôle.** Diagnostic complet. Gemini est toujours remplacé par une fausse réponse : les tests ne consomment pas de quota.
 
 ```python
-1  import json
-2  import urllib.error
-3  from unittest.mock import patch
-4
-5  from core import expert
-6  from core.models import Outbox
-7  from core.worker import effacer_compte
-8
-9  from .base import Composant, TestApi, photo, prediction
+ 1  import json
+ 2  import time
+ 3  import urllib.error
+ 4  from unittest.mock import patch
+ 5
+ 6  from core import expert
+ 7  from core.models import Outbox
+ 8  from core.worker import effacer_compte
+ 9
+10  from .base import Composant, TestApi, photo, prediction
 ```
 
 Imports.
 
 ```python
-11  REPONSE = {
-12      "est_une_plante": True, "plante": "Rosier", "nom_scientifique": "Rosa sp.",
-13      "etat": "maladie", "probleme": "Maladie des taches noires", "certitude": "elevee",
-14      "gravite": "moyenne", "resume": "Un champignon attaque les feuilles.",
-15      "symptomes": ["Taches noires"], "causes": ["Humidité"], "traitements": ["Couper les feuilles"],
-16      "prevention": ["Arroser au pied"], "autres_possibilites": [],
-17  }
-18  ACCORD = {"accord": True}
+12  REPONSE = {
+13      "est_une_plante": True, "plante": "Rosier", "nom_scientifique": "Rosa sp.",
+14      "etat": "maladie", "probleme": "Maladie des taches noires", "maladie_connue": "aucune",
+15      "certitude": "elevee", "gravite": "moyenne",
+16      "resume": "Un champignon attaque les feuilles.",
+17      "symptomes": ["Taches noires"], "causes": ["Humidité"], "traitements": ["Couper les feuilles"],
+18      "prevention": ["Arroser au pied"], "autres_possibilites": [],
+19  }
+20  ACCORD = {"accord": True}
 ```
 
 Une réponse type et l'accord.
 
 ```python
-21  class TestDiagnosticComplet(TestApi):
-22      def setUp(self):
-23          super().setUp()
-24          self.omar = self.compte("omar")
-25          reglages = self.settings(GEMINI_CLE="cle-de-test", EXPERT_PAUSE=0)
-26          reglages.enable()
-27          self.addCleanup(reglages.disable)
-28          with patch("core.vues.diagnostics.ia.predire", return_value=prediction(None)):
-29              self.scan = self.omar.post("/api/scans", {"image": photo()}).json()
-30          self.url = f"/api/scans/{self.scan['id']}/complet"
+23  class TestDiagnosticComplet(TestApi):
+24      def setUp(self):
+25          super().setUp()
+26          self.omar = self.compte("omar")
+27          reglages = self.settings(GEMINI_CLE="cle-de-test", EXPERT_PAUSE=0)
+28          reglages.enable()
+29          self.addCleanup(reglages.disable)
+30          with patch("core.vues.diagnostics.ia.predire", return_value=prediction(None)):
+31              self.scan = self.omar.post("/api/scans", {"image": photo()}).json()
+32          self.url = f"/api/scans/{self.scan['id']}/complet"
 ```
 
 Prépare un diagnostic incertain. La clé est fausse, exprès.
 
 ```python
-32      def demander(self, reponse=None, client=None, url=None, corps=ACCORD):
-33          options = {"side_effect": reponse} if isinstance(reponse, Exception) else {
-34              "return_value": json.dumps(reponse or REPONSE)}
-35          with patch("core.expert._appeler", **options) as self.appel:
-36              return (client or self.omar).post(url or self.url, corps, format="json")
+34      def demander(self, reponse=None, client=None, url=None, corps=ACCORD):
+35          options = {"side_effect": reponse} if isinstance(reponse, Exception) else {
+36              "return_value": json.dumps(reponse or REPONSE)}
+37          with patch("core.expert._appeler", **options) as self.appel:
+38              return (client or self.omar).post(url or self.url, corps, format="json")
 ```
 
 Raccourci pour demander un diagnostic complet avec la réponse ou l'erreur voulue.
 
 ```python
-38      def test_reponse_gardee_une_fois_par_langue(self):
-39          self.assertTrue(self.scan["complet_disponible"])
-40          premiere = self.demander()
-41          self.assertEqual(premiere.status_code, 201, premiere.content)
-42          self.assertEqual(premiere.json()["plante"], "Rosier")
-43          self.assertNotIn("utilisateur_id", premiere.json())
-44          self.assertEqual(self.demander().status_code, 200)
-45          self.appel.assert_not_called()
-46          self.assertEqual(self.demander(url=self.url + "?langue=ar").status_code, 201)
-47          self.assertEqual(self.appel.call_args.args[1], "arabe standard simple")
+40      def test_reponse_gardee_une_fois_par_langue(self):
+41          self.assertTrue(self.scan["complet_disponible"])
+42          premiere = self.demander()
+43          self.assertEqual(premiere.status_code, 201, premiere.content)
+44          self.assertEqual(premiere.json()["plante"], "Rosier")
+45          self.assertNotIn("utilisateur_id", premiere.json())
+46          self.assertEqual(self.demander().status_code, 200)
+47          self.appel.assert_not_called()
+48          self.assertEqual(self.demander(url=self.url + "?langue=ar").status_code, 201)
+49          self.assertEqual(self.appel.call_args.args[1], "arabe standard simple")
 ```
 
 La réponse est gardée : la deuxième demande n'appelle pas Gemini. Une autre langue fait un nouvel appel.
 
 ```python
-49      def test_accord_et_vie_privee(self):
-50          self.assertEqual(self.demander(corps={}).json()["erreur"], "accord_requis")
-51          self.appel.assert_not_called()
-52          self.demander()
-53          self.assertEqual(self.demander(client=self.compte("sara")).status_code, 404)
+51      def test_accord_et_vie_privee(self):
+52          self.assertEqual(self.demander(corps={}).json()["erreur"], "accord_requis")
+53          self.appel.assert_not_called()
+54          self.demander()
+55          self.assertEqual(self.demander(client=self.compte("sara")).status_code, 404)
 ```
 
 Sans accord, rien n'est envoyé. Une autre personne reçoit 404.
 
 ```python
-55      def test_erreurs_du_fournisseur(self):
-56          quota = urllib.error.HTTPError("u", 429, "", {}, None)
-57          cas = [
-58              (quota, 429, "complet_quota"), (TimeoutError(), 502, "complet_echec"),
-59              ({"plante": "Rosier"}, 502, "complet_echec"),
-60              (REPONSE | {"etat": "parfait"}, 502, "complet_echec"),
-61          ]
-62          for reponse, code, erreur in cas:
-63              r = self.demander(reponse)
-64              self.assertEqual((r.status_code, r.json()["erreur"]), (code, erreur))
-65          self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
+57      def test_erreurs_du_fournisseur(self):
+58          quota = urllib.error.HTTPError("u", 429, "", {}, None)
+59          cas = [
+60              (quota, 429, "complet_quota"), (TimeoutError(), 502, "complet_echec"),
+61              ({"plante": "Rosier"}, 502, "complet_echec"),
+62              (REPONSE | {"etat": "parfait"}, 502, "complet_echec"),
+63          ]
+64          for reponse, code, erreur in cas:
+65              r = self.demander(reponse)
+66              self.assertEqual((r.status_code, r.json()["erreur"]), (code, erreur))
+67          self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
 ```
 
 Quota, délai dépassé, réponse incomplète ou valeur inconnue : une erreur claire, et rien n'est enregistré.
 
 ```python
-67      def test_sans_cle_et_limite_du_jour(self):
-68          with self.settings(GEMINI_CLE=""):
-69              self.assertEqual(self.demander().json()["erreur"], "complet_inactif")
-70              detail = self.omar.get(f"/api/scans/{self.scan['id']}").json()
-71              self.assertFalse(detail["complet_disponible"])
-72          with self.settings(EXPERT_MAX_PAR_JOUR=0):
-73              self.assertEqual(self.demander().json()["erreur"], "complet_quota")
+69      def test_sans_cle_et_limite_du_jour(self):
+70          with self.settings(GEMINI_CLE=""):
+71              self.assertEqual(self.demander().json()["erreur"], "complet_inactif")
+72              detail = self.omar.get(f"/api/scans/{self.scan['id']}").json()
+73              self.assertFalse(detail["complet_disponible"])
+74          with self.settings(EXPERT_MAX_PAR_JOUR=0):
+75              self.assertEqual(self.demander().json()["erreur"], "complet_quota")
 ```
 
 Sans clé, la fonction est annoncée comme indisponible. La limite du jour est respectée.
 
 ```python
-75      def test_second_modele_si_le_premier_est_sature(self):
-76          sature = urllib.error.HTTPError("u", 503, "", {}, None)
-77          with patch("core.expert._appeler", side_effect=[sature, json.dumps(REPONSE)]) as appel:
-78              _, modele = expert.diagnostiquer(b"jpeg", "fr")
-79          self.assertEqual((modele, appel.call_count), ("gemini-3.6-flash", 2))
+77      def interroger(self, **modeles):
+78          """Remplace les trois modèles par des fonctions et renvoie le modèle retenu."""
+79          def appeler(image, langue, modele, delai):
+80              self.appels.append(modele)
+81              return modeles["m" + modele.split("-")[1].replace(".", "_")]()
+82          self.appels = []
+83          with patch("core.expert._appeler", side_effect=appeler):
+84              return expert.diagnostiquer(b"jpeg", "fr")[1]
 ```
 
-Si le premier modèle est saturé, le deuxième répond.
+Raccourci : remplace chaque modèle par une fonction et renvoie le nom de celui qui est retenu.
 
 ```python
-81      def test_requete_envoyee(self):
-82          """Seules la photo et la consigne partent, et la clé n'est pas dans l'adresse."""
-83          contenu = {"candidates": [{"content": {"parts": [{"text": json.dumps(REPONSE)}]}}]}
-84          with patch("core.expert.urllib.request.urlopen") as ouvrir:
-85              ouvrir.return_value.__enter__.return_value.read.return_value = json.dumps(contenu)
-86              reponse, modele = expert.diagnostiquer(b"jpeg", "fr")
-87          self.assertEqual((reponse["etat"], modele), ("maladie", "gemini-3.8-flash"))
-88          requete = ouvrir.call_args.args[0]
-89          self.assertNotIn("cle-de-test", requete.full_url)
-90          self.assertNotIn(b"omar", requete.data)
-91          consigne = json.loads(requete.data)["systemInstruction"]["parts"][0]["text"]
-92          self.assertIn("en français", consigne)
+86      @staticmethod
+87      def apres(secondes):
+88          def repondre():
+89              time.sleep(secondes)
+90              return json.dumps(REPONSE)
+91          return repondre
+92
+93      @staticmethod
+94      def refus(code):
+95          def repondre():
+96              raise urllib.error.HTTPError("u", code, "", {}, None)
+97          return repondre
+```
+
+Deux fausses réponses : l'une arrive après un délai, l'autre est une erreur HTTP.
+
+```python
+ 99      def test_le_plus_precis_gagne_s_il_est_rapide(self):
+100          with self.settings(EXPERT_PATIENCE=5):
+101              modele = self.interroger(
+102                  m3_8=self.apres(0.2), m3_6=self.apres(0), m3_5=self.apres(0))
+103          self.assertEqual(modele, "gemini-3.8-flash")
+```
+
+Le modèle le plus précis gagne s'il répond pendant ses secondes d'avance.
+
+```python
+105      def test_le_rapide_gagne_si_les_autres_tardent(self):
+106          debut = time.monotonic()
+107          with self.settings(EXPERT_PATIENCE=0.2):
+108              modele = self.interroger(
+109                  m3_8=self.apres(1.5), m3_6=self.apres(1.5), m3_5=self.apres(0))
+110          self.assertEqual(modele, "gemini-3.5-flash-lite")
+111          self.assertLess(time.monotonic() - debut, 1)
+```
+
+S'il tarde, la réponse rapide est gardée, et on n'attend pas les autres.
+
+```python
+113      def test_pas_d_attente_si_les_precis_ont_echoue(self):
+114          debut = time.monotonic()
+115          modele = self.interroger(m3_8=self.refus(503), m3_6=self.refus(429), m3_5=self.apres(0.1))
+116          self.assertEqual(modele, "gemini-3.5-flash-lite")
+117          self.assertLess(time.monotonic() - debut, 3)
+118          # Saturé (503) : second essai. Quota atteint (429) : inutile d'insister.
+119          self.assertEqual(self.appels.count("gemini-3.8-flash"), 2)
+120          self.assertEqual(self.appels.count("gemini-3.6-flash"), 1)
+```
+
+S'il est saturé, inutile d'attendre la fin des secondes d'avance. 503 donne droit à un second essai, 429 non.
+
+```python
+122      def test_maladie_connue_signalable(self):
+123          """Notre modèle hésite, l'IA en ligne reconnaît le mildiou : le foyer peut être signalé."""
+124          def signaler():
+125              return self.omar.post("/api/reports", {
+126                  "diagnostic_id": self.scan["id"], "latitude": 33.5, "longitude": -7.6})
+127          self.assertEqual(signaler().json()["erreur"], "plante_non_malade")
+128          reponse = self.demander(REPONSE | {"maladie_connue": "Tomato___Late_blight"}).json()
+129          self.assertEqual(reponse["maladie"]["id"], self.mildiou.id)
+130          self.assertNotIn("maladie_connue", reponse)
+131          self.assertEqual(signaler().status_code, 201)
+132          self.assertEqual(signaler().json()["maladie"]["id"], self.mildiou.id)
+```
+
+Notre modèle hésite, Gemini reconnaît le mildiou : le foyer devient signalable.
+
+```python
+134      def test_maladie_peu_sure_non_signalable(self):
+135          reponse = self.demander(
+136              REPONSE | {"maladie_connue": "Tomato___Late_blight", "certitude": "faible"})
+137          self.assertIsNone(reponse.json()["maladie"])
+```
+
+Avec une certitude faible, il ne l'est pas.
+
+```python
+139      def test_requete_envoyee(self):
+140          """Seules la photo et la consigne partent, et la clé n'est pas dans l'adresse."""
+141          contenu = {"candidates": [{"content": {"parts": [{"text": json.dumps(REPONSE)}]}}]}
+142          with patch("core.expert.urllib.request.urlopen") as ouvrir:
+143              ouvrir.return_value.__enter__.return_value.read.return_value = json.dumps(contenu)
+144              reponse, _ = expert.diagnostiquer(b"jpeg", "fr")
+145          self.assertEqual(reponse["etat"], "maladie")
+146          requete = ouvrir.call_args.args[0]
+147          self.assertNotIn("cle-de-test", requete.full_url)
+148          self.assertNotIn(b"omar", requete.data)
+149          consigne = json.loads(requete.data)["systemInstruction"]["parts"][0]["text"]
+150          self.assertIn("en français", consigne)
 ```
 
 Vérifie ce qui part réellement : pas de clé dans l'adresse, pas de nom d'utilisateur.
 
 ```python
- 94      def test_efface_avec_le_compte(self):
- 95          self.demander()
- 96          self.assertEqual(self.omar.delete(
- 97              "/api/me", {"mot_de_passe": "Olivier-2027!"}, format="json").status_code, 204)
- 98          charge = Outbox.objects.get(type="compte_supprime").charge_utile
- 99          with Composant():
-100              effacer_compte(charge)
-101          self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
+152      def test_efface_avec_le_compte(self):
+153          self.demander()
+154          self.assertEqual(self.omar.delete(
+155              "/api/me", {"mot_de_passe": "Olivier-2027!"}, format="json").status_code, 204)
+156          charge = Outbox.objects.get(type="compte_supprime").charge_utile
+157          with Composant():
+158              effacer_compte(charge)
+159          self.assertEqual(self.admin_mongo.diagnostics_complets.count_documents({}), 0)
 ```
 
 Supprimer le compte efface aussi ces documents.
-
-```python
-103      def test_temps_garde_pour_le_dernier_modele(self):
-104          horloge = iter([0, 0])  # départ et premier modèle ; ensuite, 30 s sont passées
-105          reponses = [TimeoutError, json.dumps(REPONSE)]
-106          with (patch("core.expert.time.monotonic", side_effect=lambda: next(horloge, 30)),
-107                patch("core.expert._appeler", side_effect=reponses) as appel):
-108              _, modele = expert.diagnostiquer(b"jpeg", "fr")
-109          self.assertEqual(modele, "gemini-3.5-flash-lite")
-110          self.assertGreaterEqual(appel.call_args.args[3], 20)
-```
-
-Du temps est bien gardé pour le dernier modèle. L'horloge est remplacée par une fausse.
 
 <a id="f-backend-core-tests-test-foyers-py"></a>
 
@@ -1118,3 +1207,113 @@ Sept actions interdites dans Redis.
 ```
 
 Le compte par défaut, sans mot de passe, est bien fermé.
+
+<a id="f-backend-core-tests-test-meteo-py"></a>
+
+## `backend/core/tests/test_meteo.py`
+
+**Rôle.** Risque de mildiou. La météo est inventée : le test donne toujours le même résultat.
+
+```python
+1  import json
+2  from datetime import timedelta
+3  from unittest.mock import patch
+4
+5  from django.utils import timezone
+6
+7  from core.meteo import niveau_mildiou, resumer_jours
+8
+9  from .base import TestApi
+```
+
+Imports.
+
+```python
+12  def heures(*jours):
+13      """Fabrique une réponse d'Open-Meteo. Un jour : (température, heures très humides)."""
+14      reponse = {"time": [], "temperature_2m": [], "relative_humidity_2m": [], "precipitation": []}
+15      hier = timezone.localdate() - timedelta(days=1)
+16      for rang, (temperature, humides) in enumerate(jours):
+17          for heure in range(24):
+18              date = hier + timedelta(days=rang)
+19              reponse["time"].append(f"{date.isoformat()}T{heure:02}:00")
+20              reponse["temperature_2m"].append(temperature + heure % 3)
+21              reponse["relative_humidity_2m"].append(95 if heure < humides else 60)
+22              reponse["precipitation"].append(0.5 if heure < 2 else 0)
+23      return reponse
+```
+
+Fabrique une réponse comme celle d'Open-Meteo : pour chaque jour, une température et un nombre d'heures humides.
+
+```python
+26  class TestMeteo(TestApi):
+27      def setUp(self):
+28          super().setUp()
+29          self.amina = self.compte("amina")
+```
+
+Prépare un compte.
+
+```python
+31      def demander(self, reponse, latitude=33.5731, longitude=-7.5898):
+32          options = {"side_effect": reponse} if isinstance(reponse, Exception) else {
+33              "return_value": reponse}
+34          with patch("core.meteo._telecharger", **options) as self.appel:
+35              return self.amina.get(
+36                  "/api/weather", {"latitude": latitude, "longitude": longitude})
+```
+
+Raccourci : demande la météo avec une fausse réponse ou une fausse panne.
+
+```python
+38      def test_niveaux_de_risque(self):
+39          def niveau(*jours):
+40              return niveau_mildiou(resumer_jours(heures(*jours)))
+41          self.assertEqual(niveau((12, 8), (12, 6), (20, 0)), "eleve")
+42          self.assertEqual(niveau((12, 8), (20, 0), (12, 8)), "moyen")  # deux jours séparés
+43          self.assertEqual(niveau((12, 5), (12, 5)), "faible")  # pas assez d'heures humides
+44          self.assertEqual(niveau((8, 12), (8, 12)), "faible")  # trop froid
+```
+
+Les quatre cas : deux jours de suite, deux jours séparés, pas assez humide, trop froid.
+
+```python
+46      def test_reponse_et_cache(self):
+47          premiere = self.demander(heures((12, 8), (13, 9), (20, 0), (21, 0)))
+48          self.assertEqual(premiere.status_code, 200, premiere.content)
+49          meteo = premiere.json()
+50          self.assertEqual((meteo["mildiou"], len(meteo["jours"])), ("eleve", 3))  # sans hier
+51          self.assertEqual(meteo["jours"][0], {
+52              "date": timezone.localdate().isoformat(), "min": 13, "max": 15, "pluie_mm": 1.0,
+53              "heures_humides": 9, "favorable": True})
+54          # Une position voisine utilise la réponse déjà reçue.
+55          self.assertEqual(self.demander(heures(), latitude=33.61).json(), meteo)
+56          self.appel.assert_not_called()
+```
+
+Vérifie la réponse complète, puis qu'un voisin utilise la réponse gardée dans Redis.
+
+```python
+58      def test_position_arrondie(self):
+59          """Le service extérieur reçoit une zone de 10 km, jamais la position du champ."""
+60          with patch("core.meteo.urllib.request.urlopen") as ouvrir:
+61              ouvrir.return_value.__enter__.return_value.read.return_value = json.dumps(
+62                  {"hourly": heures((12, 0), (12, 0))})
+63              self.amina.get("/api/weather", {"latitude": 33.5731, "longitude": -7.5898})
+64          adresse = ouvrir.call_args.args[0]
+65          self.assertIn("latitude=33.6&longitude=-7.6&", adresse)
+66          self.assertNotIn("33.57", adresse)
+```
+
+Vérifie l'adresse réellement appelée : la position précise n'y est pas.
+
+```python
+68      def test_pannes(self):
+69          for panne in (TimeoutError(), {"time": []}):
+70              reponse = self.demander(panne)
+71              self.assertEqual(
+72                  (reponse.status_code, reponse.json()["erreur"]), (503, "meteo_indisponible"))
+73          self.assertEqual(self.amina.get("/api/weather").status_code, 400)
+```
+
+Service en panne ou réponse vide : erreur 503. Position absente : erreur 400.

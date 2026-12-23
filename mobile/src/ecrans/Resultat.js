@@ -7,6 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import Anneau from '../composants/Anneau';
 import { Bouton, Ecran, Message, Pastille, Texte, Vide } from '../composants/base';
 import DiagnosticComplet from '../composants/DiagnosticComplet';
+import MaladiesPossibles from '../composants/MaladiesPossibles';
 import { cleResultat } from '../composants/LigneDiagnostic';
 import PlanAction from '../composants/PlanAction';
 import { Entree, Verre } from '../composants/Verre';
@@ -42,6 +43,7 @@ export default function Resultat({ route, navigation }) {
   const relais = d.resultat === 'incertain' && d.complet_disponible;
   const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
   const autrePhoto = () => navigation.navigate('Onglets', { screen: 'Scan' });
+  const signaler = () => navigation.navigate('Signalement', { id: d.id });
   return (
     <Ecran teinte={modele.couleur}>
       <Entree>
@@ -76,6 +78,13 @@ export default function Resultat({ route, navigation }) {
         </Entree>
       )}
 
+      {vu.possibles?.length > 0 && !(relais && d.complet) && (
+        <Entree rang={2}>
+          <MaladiesPossibles maladies={vu.possibles}
+            onFiche={(id) => navigation.navigate('Fiche', { id })} />
+        </Entree>
+      )}
+
       {fiche?.traitements?.length > 0 && (
         <Entree rang={2}>
           <PlanAction id={d.id} etapes={fiche.traitements} onControler={autrePhoto}
@@ -84,7 +93,7 @@ export default function Resultat({ route, navigation }) {
       )}
 
       {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
-        <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} />
+        <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} onSignaler={signaler} />
       )}
 
       <Entree rang={2} style={styles.actions}>
@@ -98,7 +107,7 @@ export default function Resultat({ route, navigation }) {
         )}
         {d.resultat === 'malade' && (
           <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')}
-            onPress={() => navigation.navigate('Signalement', { id: d.id })} />
+            onPress={signaler} />
         )}
         {d.resultat !== 'en_attente' && (
           <Bouton variante={aReprendre ? 'plein' : 'ligne'} icone="scan" titre={t('autrePhoto')}

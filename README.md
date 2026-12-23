@@ -1,7 +1,8 @@
 # AgriVision Maroc
 
 Application mobile qui donne un premier avis sur la maladie d'une plante à partir d'une photo,
-et qui prévient les agriculteurs voisins quand un foyer apparaît.
+et qui prévient les agriculteurs voisins quand un foyer apparaît. Après le résultat, elle propose un plan
+d'action, rappelle le contrôle de la plante et annonce les jours favorables au mildiou.
 
 **Installer l'application :** télécharger `AgriVision-Maroc.apk` dans
 [Releases](https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/releases), puis suivre le
@@ -19,8 +20,9 @@ Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **No
 Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : comptes, diagnostics
                                        │     ├──> MongoDB    : fiches, signalements, alertes
                                        │     └──> Redis      : cache, carte, jetons révoqués
-                                       └── modèle ONNX (aussi dans le téléphone, pour le mode sans réseau)
-                                       └── Gemini (facultatif) : diagnostic complet de toute plante
+                                       ├── modèle ONNX (aussi dans le téléphone, pour le mode sans réseau)
+                                       ├── Gemini (facultatif) : diagnostic complet de toute plante
+                                       └── Open-Meteo : prévisions, pour le risque de mildiou
                        Worker Django ──> les trois bases : alertes, nettoyage
 ```
 

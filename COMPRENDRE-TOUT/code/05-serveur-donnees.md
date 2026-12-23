@@ -10,6 +10,7 @@
 - [backend/core/management/commands/generer_donnees.py](#f-backend-core-management-commands-generer-donnees-py)
 - [backend/core/management/commands/reconstruire_redis.py](#f-backend-core-management-commands-reconstruire-redis-py)
 - [backend/core/management/commands/worker.py](#f-backend-core-management-commands-worker-py)
+- [backend/core/migrations/0003_diagnostic_possibles.py](#f-backend-core-migrations-0003-diagnostic-possibles-py)
 
 <a id="f-backend-core-migrations-0001-initial-py"></a>
 
@@ -1041,3 +1042,37 @@ Relie le signal d'arrêt à cette fonction.
 ```
 
 Lance la boucle et s'arrête proprement.
+
+<a id="f-backend-core-migrations-0003-diagnostic-possibles-py"></a>
+
+## `backend/core/migrations/0003_diagnostic_possibles.py`
+
+**Rôle.** Ajoute la colonne des maladies à comparer. Une migration est une modification de la base, écrite en Python et rejouable partout.
+
+```python
+1  from django.db import migrations, models
+```
+
+Imports.
+
+```python
+4  class Migration(migrations.Migration):
+5
+6      dependencies = [
+7          ("core", "0002_droits"),
+8      ]
+```
+
+Elle vient après la migration des droits.
+
+```python
+10      operations = [
+11          migrations.AddField(
+12              model_name="diagnostic",
+13              name="possibles",
+14              field=models.JSONField(default=list),
+15          ),
+16      ]
+```
+
+Ajoute une colonne JSON, avec une liste vide pour les anciens diagnostics.

@@ -14,6 +14,11 @@ jest.mock('../services/position', () => ({
   maPosition: jest.fn(async () => ({ latitude: 33.5, longitude: -7.6 })),
   positionConnue: jest.fn(async () => null),
 }));
+jest.mock('expo-speech', () => ({
+  getAvailableVoicesAsync: jest.fn(async () => [{ language: 'fr-FR' }]),
+  speak: jest.fn(),
+  stop: jest.fn(async () => {}),
+}));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../services/uuid', () => {
   let n = 0;

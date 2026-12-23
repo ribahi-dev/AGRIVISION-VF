@@ -22,6 +22,15 @@ describe('diagnostic sur le téléphone', () => {
     expect(interpreter(scores('Potato___healthy', 1), infos, maladies).resultat).toBe('incertain');
   });
 
+  it('propose les autres maladies probables, sauf pour une autre plante', () => {
+    const hesitant = infos.classes.map((c) => ({ Tomato___Late_blight: 9, Potato___Late_blight: 8.5 }[c] ?? 0));
+    const avis = interpreter(hesitant, infos, maladies);
+    expect(avis.resultat).toBe('incertain');
+    expect(avis.possibles.map((m) => m.id)).toEqual([6, 2]);
+    expect(interpreter(scores('Autre'), infos, maladies).possibles).toEqual([]);
+    expect(interpreter(scores('Tomato___Late_blight'), infos, maladies).possibles).toEqual([]);
+  });
+
   it('refuse les autres plantes et les maladies sans nom', () => {
     const avecAutre = { classes: ['Autre', 'Tomato___healthy'], seuil: 0.8 };
     expect(interpreter([9, 0], avecAutre, maladies).resultat).toBe('incertain');

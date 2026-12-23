@@ -26,6 +26,10 @@ Le parcours est toujours le même : **un écran** lance une action, **le store**
 - [mobile/src/services/useNoms.js](#f-mobile-src-services-usenoms-js)
 - [mobile/src/services/uuid.js](#f-mobile-src-services-uuid-js)
 - [mobile/src/services/vibration.js](#f-mobile-src-services-vibration-js)
+- [mobile/src/services/parole.js](#f-mobile-src-services-parole-js)
+- [mobile/src/store/suivis.js](#f-mobile-src-store-suivis-js)
+- [mobile/src/services/risque.js](#f-mobile-src-services-risque-js)
+- [mobile/src/services/useFiche.js](#f-mobile-src-services-usefiche-js)
 
 <a id="f-mobile-src-api-client-js"></a>
 
@@ -262,9 +266,16 @@ Signaler, lister et décider d'un foyer.
 Alertes.
 
 ```javascript
-56  export const lireStatistiques = () => http.get('/stats').then(contenu);
-57  export const listerComptes = (q) => http.get('/users', { params: { q } }).then(contenu);
-58  export const changerRole = (id, role) => http.patch(`/users/${id}`, { role }).then(contenu);
+56  /** Prévisions de la zone et risque de mildiou, calculés par le serveur. */
+57  export const lireMeteo = (position) => http.get('/weather', { params: position }).then(contenu);
+```
+
+Météo de la zone, calculée par le serveur.
+
+```javascript
+59  export const lireStatistiques = () => http.get('/stats').then(contenu);
+60  export const listerComptes = (q) => http.get('/users', { params: { q } }).then(contenu);
+61  export const changerRole = (id, role) => http.patch(`/users/${id}`, { role }).then(contenu);
 ```
 
 Statistiques et comptes.
@@ -284,38 +295,39 @@ Statistiques et comptes.
 6  import historique from './historique';
 7  import preferences from './preferences';
 8  import session, { sessionExpiree } from './session';
+9  import suivis from './suivis';
 ```
 
 Imports.
 
 ```javascript
-10  export const creerStore = () => {
-11    const store = configureStore({ reducer: { session, historique, foyers, preferences } });
+11  export const creerStore = () => {
+12    const store = configureStore({ reducer: { session, historique, foyers, preferences, suivis } });
 ```
 
-Réunit quatre tranches : session, historique, foyers, préférences.
+Réunit cinq tranches : session, historique, foyers, préférences, suivis.
 
 ```javascript
-12    ecouterSession({
-13      changement: (jetons) =>
-14        ecrireSession({ jetons, utilisateur: store.getState().session.utilisateur }),
+13    ecouterSession({
+14      changement: (jetons) =>
+15        ecrireSession({ jetons, utilisateur: store.getState().session.utilisateur }),
 ```
 
 Quand le jeton change, l'enregistre dans le coffre.
 
 ```javascript
-15      expiration: () => {
-16        effacerSession();
-17        store.dispatch(sessionExpiree());
-18      },
+16      expiration: () => {
+17        effacerSession();
+18        store.dispatch(sessionExpiree());
+19      },
 ```
 
 Quand la session expire, l'efface et prévient l'application.
 
 ```javascript
-19    });
-20    return store;
-21  };
+20    });
+21    return store;
+22  };
 ```
 
 Renvoie le store.
@@ -503,53 +515,58 @@ Lit le serveur enregistré, sinon celui par défaut.
 14      langue: (await lireReglage('langue')) ?? 'fr',
 15      // Accord pour envoyer les photos à l'IA en ligne (diagnostic complet).
 16      accordComplet: (await lireReglage('accordComplet')) ?? false,
-17      presentationVue: (await lireReglage('presentationVue')) ?? false,
-18    };
-19  });
+17      // Accord pour demander la météo de la zone à Open-Meteo.
+18      accordMeteo: (await lireReglage('accordMeteo')) ?? false,
+19      presentationVue: (await lireReglage('presentationVue')) ?? false,
+20    };
+21  });
 ```
 
-Lit la langue, l'accord pour Gemini et si la présentation a été vue.
+Lit la langue, les accords pour Gemini et pour la météo, et si la présentation a été vue.
 
 ```javascript
-21  export const changerPreference = action('preferences/changer', async ({ cle, valeur }) => {
-22    await ecrireReglage(cle, valeur);
-23    if (cle === 'serveur') definirServeur(valeur);
-24    return { [cle]: valeur };
-25  });
+23  export const changerPreference = action('preferences/changer', async ({ cle, valeur }) => {
+24    await ecrireReglage(cle, valeur);
+25    if (cle === 'serveur') definirServeur(valeur);
+26    return { [cle]: valeur };
+27  });
 ```
 
 Enregistre un réglage. `[cle]` utilise la valeur de la variable comme nom.
 
 ```javascript
-27  const preferences = createSlice({
-28    name: 'preferences',
-29    initialState: { pretes: false, langue: 'fr', presentationVue: false, accordComplet: false, serveur: API_URL },
-30    reducers: {},
+29  const preferences = createSlice({
+30    name: 'preferences',
+31    initialState: {
+32      pretes: false, langue: 'fr', presentationVue: false, accordComplet: false, accordMeteo: false,
+33      serveur: API_URL,
+34    },
+35    reducers: {},
 ```
 
 État de départ.
 
 ```javascript
-31    extraReducers: (b) => {
-32      b.addCase(chargerPreferences.fulfilled, (etat, { payload }) => {
-33        Object.assign(etat, payload, { pretes: true });
-34      });
+36    extraReducers: (b) => {
+37      b.addCase(chargerPreferences.fulfilled, (etat, { payload }) => {
+38        Object.assign(etat, payload, { pretes: true });
+39      });
 ```
 
 Range les réglages lus.
 
 ```javascript
-35      b.addCase(chargerPreferences.rejected, (etat) => { etat.pretes = true; });
+40      b.addCase(chargerPreferences.rejected, (etat) => { etat.pretes = true; });
 ```
 
 Si la lecture échoue, l'application s'ouvre quand même.
 
 ```javascript
-36      b.addCase(changerPreference.fulfilled, (etat, { payload }) => Object.assign(etat, payload));
-37    },
-38  });
-39
-40  export default preferences.reducer;
+41      b.addCase(changerPreference.fulfilled, (etat, { payload }) => Object.assign(etat, payload));
+42    },
+43  });
+44
+45  export default preferences.reducer;
 ```
 
 Range un réglage modifié et exporte.
@@ -1131,9 +1148,15 @@ Lit un réglage.
 Suppression du compte : efface d'abord les diagnostics complets, dont la clé est reconstruite avec `||` (coller des textes en SQL).
 
 ```javascript
-89    await db.runAsync('DELETE FROM diagnostic WHERE utilisateur_id = ?', utilisateurId);
-90    await db.runAsync('DELETE FROM signalement_attente WHERE utilisateur_id = ?', utilisateurId);
-91  }
+89    await db.runAsync('DELETE FROM reglage WHERE cle = ?', `suivis:${utilisateurId}`);
+```
+
+Efface aussi le suivi des plantes de cette personne.
+
+```javascript
+90    await db.runAsync('DELETE FROM diagnostic WHERE utilisateur_id = ?', utilisateurId);
+91    await db.runAsync('DELETE FROM signalement_attente WHERE utilisateur_id = ?', utilisateurId);
+92  }
 ```
 
 Puis l'historique et les signalements.
@@ -1195,11 +1218,13 @@ Réglages.
 
 ```javascript
 30  export async function effacerUtilisateur(utilisateurId) {
-31    for (const table of ['diagnostic', 'signalement']) {
-32      const lignes = Object.entries(lire(table));
-33      ecrire(table, Object.fromEntries(lignes.filter(([, l]) => l.utilisateurId !== utilisateurId)));
-34    }
-35  }
+31    const { [`suivis:${utilisateurId}`]: _, ...reglages } = lire('reglage');
+32    ecrire('reglage', reglages);
+33    for (const table of ['diagnostic', 'signalement']) {
+34      const lignes = Object.entries(lire(table));
+35      ecrire(table, Object.fromEntries(lignes.filter(([, l]) => l.utilisateurId !== utilisateurId)));
+36    }
+37  }
 ```
 
 Efface les données d'une personne.
@@ -1265,58 +1290,74 @@ Lire, écrire, effacer.
 3  export const MOYENNE = [0.485, 0.456, 0.406];
 4  export const ECART_TYPE = [0.229, 0.224, 0.225];
 5  const AUTRE = 'Autre'; // photo que le modèle ne sait pas analyser
+6  const NOMBRE_POSSIBLES = 3;
+7  const PROBABILITE_MIN = 0.05;
 ```
 
-Valeurs utilisées pendant l'entraînement et nom de la classe de rejet.
+Valeurs utilisées pendant l'entraînement, nom de la classe de rejet et limites de la liste des maladies possibles.
 
 ```javascript
-7  /** Transforme les scores bruts en résultat. maladies : liste enregistrée sur le téléphone. */
-8  export function interpreter(scores, { classes, seuil }, maladies) {
-9    const maximum = Math.max(...scores);
+ 9  /** Transforme les scores bruts en résultat. maladies : liste enregistrée sur le téléphone. */
+10  export function interpreter(scores, { classes, seuil }, maladies) {
+11    const maximum = Math.max(...scores);
 ```
 
 Cherche le plus grand score.
 
 ```javascript
-10    const exponentielles = Array.from(scores, (s) => Math.exp(s - maximum)); // softmax
-11    const somme = exponentielles.reduce((a, b) => a + b, 0);
-12    const meilleur = exponentielles.indexOf(Math.max(...exponentielles));
-13    const confiance = exponentielles[meilleur] / somme;
+12    const exponentielles = Array.from(scores, (s) => Math.exp(s - maximum)); // softmax
+13    const somme = exponentielles.reduce((a, b) => a + b, 0);
+14    const meilleur = exponentielles.indexOf(Math.max(...exponentielles));
+15    const confiance = exponentielles[meilleur] / somme;
 ```
 
 **Softmax** : transforme les scores en probabilités qui font 1. Soustraire le maximum évite des nombres trop grands.
 
 ```javascript
-14    const code = classes[meilleur];
-15    const incertain = { resultat: 'incertain', confiance, maladie: null, culture: null };
-16    if (code === AUTRE || confiance < seuil) return incertain;
+16    const code = classes[meilleur];
+17    // Autres maladies à comparer. Pour une autre plante, nos maladies n'ont pas de sens.
+18    const annoncee = confiance >= seuil ? code : null;
+19    const possibles = code === AUTRE ? [] : classes
+20      .map((c, i) => ({ code: c, probabilite: exponentielles[i] / somme }))
+21      .filter((c) => c.code !== annoncee && c.probabilite >= PROBABILITE_MIN)
+22      .sort((a, b) => b.probabilite - a.probabilite)
+23      .map((c) => maladies.find((m) => m.code_classe === c.code))
+24      .filter(Boolean).slice(0, NOMBRE_POSSIBLES)
+25      .map(({ id, nom }) => ({ id, nom }));
+```
+
+Les autres maladies à comparer : probables, triées, trois au plus. Rien pour une autre plante.
+
+```javascript
+26    const incertain = { resultat: 'incertain', confiance, maladie: null, culture: null, possibles };
+27    if (code === AUTRE || confiance < seuil) return incertain;
 ```
 
 Sous le seuil, ou classe « Autre » : résultat incertain.
 
 ```javascript
-17    if (code.endsWith('___healthy')) {
-18      const espece = code.split('___')[0];
-19      const culture = maladies.find((m) => m.code_classe.startsWith(espece))?.culture ?? null;
-20      return { ...incertain, resultat: 'saine', culture };
-21    }
+28    if (code.endsWith('___healthy')) {
+29      const espece = code.split('___')[0];
+30      const culture = maladies.find((m) => m.code_classe.startsWith(espece))?.culture ?? null;
+31      return { ...incertain, resultat: 'saine', culture, possibles: [] };
+32    }
 ```
 
 Classe saine : retrouve le nom de la culture.
 
 ```javascript
-22    const maladie = maladies.find((m) => m.code_classe === code);
-23    if (!maladie) return null; // liste jamais téléchargée : impossible de nommer la maladie
+33    const maladie = maladies.find((m) => m.code_classe === code);
+34    if (!maladie) return null; // liste jamais téléchargée : impossible de nommer la maladie
 ```
 
 Cherche la maladie dans la liste enregistrée.
 
 ```javascript
-24    return {
-25      resultat: 'malade', confiance, culture: maladie.culture,
-26      maladie: { id: maladie.id, nom: maladie.nom },
-27    };
-28  }
+35    return {
+36      resultat: 'malade', confiance, culture: maladie.culture, possibles,
+37      maladie: { id: maladie.id, nom: maladie.nom },
+38    };
+39  }
 ```
 
 Renvoie la maladie et la confiance.
@@ -1758,3 +1799,251 @@ Ne fait rien sur le Web et ignore les erreurs.
 ```
 
 Quatre vibrations : toucher, choix, succès, attention.
+
+<a id="f-mobile-src-services-parole-js"></a>
+
+## `mobile/src/services/parole.js`
+
+**Rôle.** Lire les conseils à voix haute. Utile dans un champ, ou pour une personne qui lit difficilement. C'est la voix du téléphone : rien n'est envoyé.
+
+```javascript
+1  // Lecture des conseils à voix haute, par la voix du téléphone (aucune donnée ne sort).
+2  import * as Speech from 'expo-speech';
+3
+4  const VOIX = { fr: 'fr-FR', ar: 'ar-SA' };
+```
+
+Import et code de la voix pour chaque langue.
+
+```javascript
+ 6  /** Vrai si le téléphone a une voix dans cette langue. */
+ 7  async function voixDisponible(langue) {
+ 8    const voix = await Speech.getAvailableVoicesAsync();
+ 9    // Certains téléphones n'annoncent leurs voix qu'après la première lecture : on essaie alors.
+10    return voix.length === 0 || voix.some((v) => v.language.toLowerCase().startsWith(langue));
+11  }
+```
+
+Vérifie que le téléphone possède une voix dans cette langue. Beaucoup de téléphones n'ont pas l'arabe installé.
+
+```javascript
+13  /** Lit des phrases l'une après l'autre. onFin est appelée à la fin ou après une erreur. */
+14  export async function lire(phrases, langue, onFin) {
+15    await Speech.stop();
+16    if (!(await voixDisponible(langue))) throw { code: 'voix_absente' };
+17    phrases.forEach((phrase, rang) => Speech.speak(phrase, {
+18      language: VOIX[langue], rate: 0.95, onError: onFin,
+19      onDone: rang === phrases.length - 1 ? onFin : undefined,
+20    }));
+21  }
+```
+
+Arrête la lecture en cours, puis donne les phrases l'une après l'autre. Le téléphone les met lui-même en file d'attente. `onFin` est appelée après la dernière.
+
+```javascript
+23  export const arreter = () => Speech.stop();
+```
+
+Arrête la voix.
+
+<a id="f-mobile-src-store-suivis-js"></a>
+
+## `mobile/src/store/suivis.js`
+
+**Rôle.** Le suivi des plantes après un diagnostic : étapes cochées, date de contrôle, guérison. Tout reste sur le téléphone, donc cela marche sans réseau.
+
+```javascript
+1  // Plantes suivies après un diagnostic : étapes faites, date de contrôle, guérison.
+2  // Tout reste sur le téléphone, donc le suivi marche sans réseau.
+3  import { createSlice } from '@reduxjs/toolkit';
+4
+5  import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
+6  import { action, deconnecter, sessionExpiree, supprimerCompte } from './session';
+```
+
+Imports.
+
+```javascript
+ 8  const DELAI_CONTROLE = 7 * 24 * 3600 * 1000;
+ 9  /** Date du prochain contrôle : dans une semaine. */
+10  export const prochainControle = (maintenant) => new Date(maintenant + DELAI_CONTROLE).toISOString();
+11  export const cleSuivis = (utilisateurId) => `suivis:${utilisateurId}`;
+```
+
+Le contrôle a lieu 7 jours plus tard. Chaque utilisateur a sa propre clé.
+
+```javascript
+13  export const chargerSuivis = action('suivis/charger', async (_, { getState }) =>
+14    (await lireReglage(cleSuivis(getState().session.utilisateur.id))) ?? {});
+```
+
+Lit les suivis enregistrés. Aucun : un objet vide.
+
+```javascript
+16  /** Modifie le suivi d'un diagnostic ; le crée à la première étape cochée. */
+17  export const changerSuivi = action('suivis/changer', async ({ id, champs }, { getState, dispatch }) => {
+18    // Sans la liste enregistrée, l'écriture effacerait les autres suivis.
+19    if (!getState().suivis.prets) await dispatch(chargerSuivis()).unwrap();
+20    dispatch(noter({ id, champs, maintenant: Date.now() }));
+21    const etat = getState();
+22    await ecrireReglage(cleSuivis(etat.session.utilisateur.id), etat.suivis.plantes);
+23  });
+```
+
+Modifie un suivi. On lit d'abord la liste : sinon, l'écriture effacerait les autres plantes. Puis on enregistre.
+
+```javascript
+25  const vide = { prets: false, plantes: {} };
+26
+27  const suivis = createSlice({
+28    name: 'suivis',
+29    initialState: vide,
+```
+
+État de départ.
+
+```javascript
+30    reducers: {
+31      noter: (etat, { payload: { id, champs, maintenant } }) => {
+32        const ancien = etat.plantes[id] ?? {
+33          faites: [], total: 0, guerie: false, controle: prochainControle(maintenant),
+34        };
+35        etat.plantes[id] = { ...ancien, ...champs };
+36      },
+37    },
+```
+
+Crée le suivi s'il n'existe pas, puis applique les changements.
+
+```javascript
+38    extraReducers: (b) => {
+39      b.addCase(chargerSuivis.fulfilled, (etat, { payload }) => {
+40        Object.assign(etat, { prets: true, plantes: payload });
+41      });
+42      for (const a of [deconnecter.fulfilled, supprimerCompte.fulfilled, sessionExpiree]) {
+43        b.addCase(a, () => vide);
+44      }
+45    },
+46  });
+```
+
+Range la liste lue. Une déconnexion vide tout.
+
+```javascript
+48  const { noter } = suivis.actions;
+49  export default suivis.reducer;
+```
+
+Exports.
+
+<a id="f-mobile-src-services-risque-js"></a>
+
+## `mobile/src/services/risque.js`
+
+**Rôle.** Transforme une liste de foyers en réponse simple : y a-t-il un danger ici ?
+
+```javascript
+1  // Lecture des foyers d'une zone : ce qu'un agriculteur doit savoir en un coup d'œil.
+2  import { RAYON_ALERTE_KM } from '../config';
+3
+4  /**
+5   * eleve : un foyer confirmé tout près. moyen : un foyer non confirmé tout près, ou un foyer confirmé
+6   * plus loin. faible : le reste. Aucun foyer signalé ne veut pas dire aucun risque.
+7   */
+```
+
+Règle expliquée. Une liste vide ne prouve pas que tout va bien : peut-être que personne n'a signalé.
+
+```javascript
+ 8  export function evaluerRisque(foyers) {
+ 9    const pres = foyers.filter((f) => f.distance_m <= RAYON_ALERTE_KM * 1000);
+10    const confirmes = foyers.filter((f) => f.statut === 'confirme');
+11    const niveau = pres.some((f) => f.statut === 'confirme') ? 'eleve'
+12      : pres.length || confirmes.length ? 'moyen' : 'faible';
+```
+
+Risque élevé : un foyer **confirmé** à moins de 10 km. Moyen : un foyer non confirmé tout près, ou un confirmé plus loin.
+
+```javascript
+13    const proche = foyers.reduce((a, f) => (!a || f.distance_m < a.distance_m ? f : a), null);
+```
+
+Le foyer le plus proche. `reduce` parcourt la liste en gardant le meilleur.
+
+```javascript
+14    const totaux = new Map();
+15    for (const { maladie } of foyers) {
+16      const ancien = totaux.get(maladie.id);
+17      totaux.set(maladie.id, { maladie, total: (ancien?.total ?? 0) + 1 });
+18    }
+19    const dominante = [...totaux.values()].sort((a, b) => b.total - a.total)[0] ?? null;
+```
+
+Compte les foyers par maladie, puis garde la plus fréquente.
+
+```javascript
+20    return {
+21      niveau, proche, dominante, confirmes: confirmes.length,
+22      nonConfirmes: foyers.length - confirmes.length,
+23    };
+24  }
+```
+
+Renvoie le résumé.
+
+<a id="f-mobile-src-services-usefiche-js"></a>
+
+## `mobile/src/services/useFiche.js`
+
+**Rôle.** Donne la fiche d'une maladie à n'importe quel écran.
+
+```javascript
+1  // Fiche d'une maladie : la copie du téléphone d'abord, le serveur seulement si elle manque.
+2  import { useEffect, useState } from 'react';
+3
+4  import { lireFiche } from '../api/routes';
+5  import { useLangue } from '../i18n';
+6  import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
+7  import { cleFiche } from '../store/historique';
+```
+
+Imports.
+
+```javascript
+ 9  export function useFiche(id) {
+10    const langue = useLangue();
+11    const [etat, setEtat] = useState({ cle: null, fiche: null });
+12    const cle = id == null ? null : cleFiche(id, langue);
+```
+
+Une clé par maladie et par langue. Sans maladie, rien à lire.
+
+```javascript
+13    useEffect(() => {
+14      if (!cle) return undefined;
+15      let actuel = true;
+16      (async () => {
+17        let fiche = await lireReglage(cle);
+18        if (!fiche) {
+19          fiche = await lireFiche(id, langue);
+20          await ecrireReglage(cle, fiche);
+21        }
+```
+
+Cherche d'abord la copie du téléphone, puis le serveur.
+
+```javascript
+22        if (actuel) setEtat({ cle, fiche });
+23      })().catch(() => {}); // sans fiche, l'écran reste utile
+24      return () => { actuel = false; };
+25    }, [cle, id, langue]);
+```
+
+Si l'écran a changé de maladie entre-temps, la réponse est ignorée. Sans fiche, l'écran reste utile.
+
+```javascript
+26    return etat.cle === cle ? etat.fiche : null; // jamais la fiche d'une autre maladie
+27  }
+```
+
+Ne renvoie jamais la fiche d'une autre maladie.

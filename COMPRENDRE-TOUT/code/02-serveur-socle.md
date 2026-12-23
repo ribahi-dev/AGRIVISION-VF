@@ -266,7 +266,7 @@ Indique la configuration et crée l'objet `application`, que Gunicorn appelle à
 ```python
 1  from django.urls import path
 2
-3  from core.vues import alertes, compte, diagnostics, maladies, signalements, statistiques
+3  from core.vues import alertes, compte, diagnostics, maladies, meteo, signalements, statistiques
 ```
 
 On importe la fonction `path` et nos fichiers de vues.
@@ -326,8 +326,14 @@ Foyers signalés.
 Alertes. L'identifiant est un texte, car il vient de MongoDB.
 
 ```python
-24      path("api/stats", statistiques.Statistiques.as_view()),
-25  ]
+24      path("api/weather", meteo.Meteo.as_view()),
+```
+
+Météo et risque de mildiou.
+
+```python
+25      path("api/stats", statistiques.Statistiques.as_view()),
+26  ]
 ```
 
 Statistiques de l'administrateur.
@@ -520,41 +526,50 @@ Règles du projet, au même endroit : rayon de 10 km, foyer actif 30 jours, cach
 ```python
  98  # ── Diagnostic complet par une IA en ligne (facultatif) ──────────────────────
  99  GEMINI_CLE = env("GEMINI_CLE", "")
-100  # Essayés dans l'ordre : le suivant prend le relais si le premier est saturé. Le dernier est moins
-101  # précis, mais presque toujours disponible avec l'offre gratuite.
+100  # Du plus précis au plus rapide. Tous sont interrogés en même temps : avec l'offre gratuite, les
+101  # premiers sont souvent saturés, et le dernier répond presque toujours en quelques secondes.
 102  GEMINI_MODELES = (
 103      env("GEMINI_MODELES") or "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
 104  EXPERT_DELAI = 50  # secondes au total : moins que les 60 s de gunicorn
-105  EXPERT_RESERVE = 20  # secondes gardées pour le dernier modèle, le plus disponible
-106  EXPERT_PAUSE = 2  # secondes avant un second tour
+105  EXPERT_PATIENCE = 6  # secondes laissées aux modèles les plus précis
+106  EXPERT_PAUSE = 1  # secondes avant le second essai d'un modèle
 107  EXPERT_MAX_PAR_JOUR = 20  # par utilisateur, pour protéger le quota gratuit
 ```
 
-Gemini : la clé, la liste des modèles à essayer dans l'ordre, et les limites de temps. 20 demandes par personne et par jour protègent le quota gratuit.
+Gemini : la clé, la liste des modèles du plus précis au plus rapide, et les limites de temps. 6 secondes d'avance sont laissées aux plus précis ; 20 diagnostics par jour et par personne protègent le quota gratuit.
 
 ```python
-109  MEDIA_ROOT = BASE_DIR / "media"
-110  MODELE_DIR = Path(env("MODELE_DIR", BASE_DIR / "modele"))
+109  # ── Météo et risque de mildiou ───────────────────────────────────────────────
+110  METEO_URL = "https://api.open-meteo.com/v1/forecast"  # sans clé, usage non commercial
+111  METEO_DELAI = 6  # secondes
+112  CACHE_METEO_SECONDES = 3600
+```
+
+Météo : l'adresse du service, le temps d'attente et la durée de garde dans Redis.
+
+```python
+114  MEDIA_ROOT = BASE_DIR / "media"
+115  MODELE_DIR = Path(env("MODELE_DIR", BASE_DIR / "modele"))
 ```
 
 Dossier des photos et dossier du modèle d'IA.
 
 ```python
-112  LANGUAGE_CODE = "fr"
-113  TIME_ZONE = "Africa/Casablanca"
-114  USE_TZ = True
+117  LANGUAGE_CODE = "fr"
+118  TIME_ZONE = "Africa/Casablanca"
+119  USE_TZ = True
 ```
 
 Langue et fuseau horaire. `USE_TZ` : les dates sont enregistrées en temps universel.
 
 ```python
-116  LOGGING = {
-117      "version": 1,
-118      "disable_existing_loggers": False,
-119      "formatters": {"simple": {"format": "%(asctime)s %(levelname)s %(name)s : %(message)s"}},
-120      "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simple"}},
-121      "loggers": {"core": {"handlers": ["console"], "level": "INFO"}},
-122  }
+121  LOGGING = {
+122      "version": 1,
+123      "disable_existing_loggers": False,
+124      "formatters": {"simple": {"format": "%(asctime)s %(levelname)s %(name)s : %(message)s"}},
+125      "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simple"}},
+126      "loggers": {"core": {"handlers": ["console"], "level": "INFO"}},
+127  }
 ```
 
 Journal : les messages de notre application s'affichent dans la console, avec l'heure et le niveau.
@@ -893,90 +908,92 @@ Auteur. `CASCADE` : effacer un compte efface ses diagnostics.
  97      modele = models.ForeignKey(ModeleIA, on_delete=models.PROTECT)
  98      chemin_image = models.CharField(max_length=200)
  99      confiance = models.FloatField()
-100      latitude = models.FloatField(null=True)
-101      longitude = models.FloatField(null=True)
-102      date = models.DateTimeField()
+100      # Autres maladies à comparer (numéro et nom), de la plus probable à la moins probable.
+101      possibles = models.JSONField(default=list)
+102      latitude = models.FloatField(null=True)
+103      longitude = models.FloatField(null=True)
+104      date = models.DateTimeField()
 ```
 
 Résultat, maladie ou culture, version du modèle, photo, confiance, position facultative, date.
 
 ```python
-104      class Meta:
-105          db_table = "diagnostic"
-106          ordering = ["-date"]
-107          indexes = [
-108              models.Index(fields=["utilisateur", "-date"], name="diagnostic_historique"),
-109              models.Index(fields=["maladie", "date"], name="diagnostic_par_maladie"),
-110          ]
+106      class Meta:
+107          db_table = "diagnostic"
+108          ordering = ["-date"]
+109          indexes = [
+110              models.Index(fields=["utilisateur", "-date"], name="diagnostic_historique"),
+111              models.Index(fields=["maladie", "date"], name="diagnostic_par_maladie"),
+112          ]
 ```
 
 Tri par défaut du plus récent au plus ancien. Deux index : l'historique d'un utilisateur, et les statistiques par maladie.
 
 ```python
-111          constraints = [
-112              # Le résultat et les clés étrangères ne peuvent pas se contredire.
-113              models.CheckConstraint(
-114                  name="diagnostic_resultat_coherent",
-115                  condition=Q(resultat="malade", maladie__isnull=False, culture__isnull=True)
-116                  | Q(resultat="saine", maladie__isnull=True, culture__isnull=False)
-117                  | Q(resultat="incertain", maladie__isnull=True, culture__isnull=True),
-118              ),
+113          constraints = [
+114              # Le résultat et les clés étrangères ne peuvent pas se contredire.
+115              models.CheckConstraint(
+116                  name="diagnostic_resultat_coherent",
+117                  condition=Q(resultat="malade", maladie__isnull=False, culture__isnull=True)
+118                  | Q(resultat="saine", maladie__isnull=True, culture__isnull=False)
+119                  | Q(resultat="incertain", maladie__isnull=True, culture__isnull=True),
+120              ),
 ```
 
 Contrainte de cohérence : « malade » exige une maladie, « saine » exige une culture, « incertain » n'a ni l'une ni l'autre.
 
 ```python
-119              models.CheckConstraint(
-120                  name="diagnostic_confiance_valide", condition=Q(confiance__range=(0, 1))
-121              ),
-122          ]
+121              models.CheckConstraint(
+122                  name="diagnostic_confiance_valide", condition=Q(confiance__range=(0, 1))
+123              ),
+124          ]
 ```
 
 La confiance est entre 0 et 1.
 
 ```python
-125  class Outbox(models.Model):
-126      """Boîte d'envoi : travaux à faire dans MongoDB ou Redis après une écriture PostgreSQL.
-127
-128      La ligne est écrite dans la même transaction que la donnée. Si une base est en panne,
-129      le travail n'est pas perdu : le worker le reprend plus tard.
-130      """
+127  class Outbox(models.Model):
+128      """Boîte d'envoi : travaux à faire dans MongoDB ou Redis après une écriture PostgreSQL.
+129
+130      La ligne est écrite dans la même transaction que la donnée. Si une base est en panne,
+131      le travail n'est pas perdu : le worker le reprend plus tard.
+132      """
 ```
 
 Boîte d'envoi (*outbox*). Relisez ce commentaire : c'est une des idées les plus importantes du projet.
 
 ```python
-132      class Type(models.TextChoices):
-133          JOURNAL_INFERENCE = "journal_inference"
-134          ZONE_ALERTE = "zone_alerte"
-135          COMPTE_SUPPRIME = "compte_supprime"
-136
-137      class Statut(models.TextChoices):
-138          EN_ATTENTE = "en_attente"
-139          TRAITE = "traite"
-140          ECHEC = "echec"
+134      class Type(models.TextChoices):
+135          JOURNAL_INFERENCE = "journal_inference"
+136          ZONE_ALERTE = "zone_alerte"
+137          COMPTE_SUPPRIME = "compte_supprime"
+138
+139      class Statut(models.TextChoices):
+140          EN_ATTENTE = "en_attente"
+141          TRAITE = "traite"
+142          ECHEC = "echec"
 ```
 
 Trois types de travaux et trois états.
 
 ```python
-142      type = models.CharField(max_length=30, choices=Type)
-143      charge_utile = models.JSONField(default=dict)
-144      statut = models.CharField(max_length=15, choices=Statut, default=Statut.EN_ATTENTE)
-145      tentatives = models.PositiveIntegerField(default=0)
-146      date = models.DateTimeField(auto_now_add=True)
+144      type = models.CharField(max_length=30, choices=Type)
+145      charge_utile = models.JSONField(default=dict)
+146      statut = models.CharField(max_length=15, choices=Statut, default=Statut.EN_ATTENTE)
+147      tentatives = models.PositiveIntegerField(default=0)
+148      date = models.DateTimeField(auto_now_add=True)
 ```
 
 Type, contenu en JSON, état, nombre d'essais, date.
 
 ```python
-148      class Meta:
-149          db_table = "outbox"
-150          indexes = [
-151              models.Index(
-152                  fields=["id"], name="outbox_en_attente", condition=Q(statut="en_attente")
-153              )
-154          ]
+150      class Meta:
+151          db_table = "outbox"
+152          indexes = [
+153              models.Index(
+154                  fields=["id"], name="outbox_en_attente", condition=Q(statut="en_attente")
+155              )
+156          ]
 ```
 
 Index partiel : il ne contient que les travaux en attente, donc il reste petit.

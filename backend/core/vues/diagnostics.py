@@ -61,6 +61,7 @@ def en_json(d):
         "maladie": d.maladie and {"id": d.maladie_id, "nom": d.maladie.nom},
         "culture": (d.maladie.culture.nom if d.maladie else d.culture and d.culture.nom),
         "confiance": round(d.confiance, 4),
+        "possibles": d.possibles,
         "latitude": d.latitude,
         "longitude": d.longitude,
         "date": d.date.isoformat(),
@@ -81,6 +82,14 @@ def avec_fiche(d, langue):
             journal.warning("MongoDB en panne : diagnostic renvoyé sans fiche.")
             donnees["fiche"] = None
     return donnees
+
+
+def maladie_reconnue(document):
+    """Maladie de nos fiches reconnue par le diagnostic complet, ou None."""
+    if not document or document["certitude"] == "faible":
+        return None
+    # .get : les documents plus anciens n'ont pas ce champ.
+    return Maladie.objects.filter(code_classe=document.get("maladie_connue")).first()
 
 
 def avec_resumes(donnees, langue):
@@ -153,6 +162,8 @@ class Diagnostics(APIView):
                     id=identifiant, utilisateur=request.user, resultat=resultat,
                     maladie=maladie, culture=culture, modele=modele, chemin_image=chemin,
                     confiance=prediction.confiance, latitude=d.get("latitude"),
+                    possibles=[{"id": maladies[c].id, "nom": maladies[c].nom}
+                               for c in prediction.possibles if c in maladies],
                     longitude=d.get("longitude"),
                     date=min(d.get("date") or timezone.now(), timezone.now()),
                 )
@@ -234,5 +245,7 @@ class DiagnosticComplet(APIView):
 
     @staticmethod
     def _en_json(document):
-        caches = {"_id", "utilisateur_id"}
-        return {c: v for c, v in document.items() if c not in caches}
+        caches = {"_id", "utilisateur_id", "maladie_connue"}
+        maladie = maladie_reconnue(document)
+        return {c: v for c, v in document.items() if c not in caches} | {
+            "maladie": maladie and {"id": maladie.id, "nom": maladie.nom}}

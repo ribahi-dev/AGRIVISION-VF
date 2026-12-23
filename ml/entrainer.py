@@ -1,7 +1,9 @@
 """Entraîne le modèle de diagnostic et l'exporte en ONNX.
 
-    python ml/entrainer.py --donnees CHEMIN/PlantVillage-Dataset/raw/color --olivier CHEMIN/olivier
+    python ml/entrainer.py --donnees CHEMIN/PlantVillage-Dataset/raw/color \\
+        --olivier CHEMIN/olivier --web CHEMIN/web
 
+CHEMIN/web est créé par photos_web.py : de vraies photos trouvées sur Internet.
 Étapes : liste des images, séparation 70/15/15 par feuille, apprentissage par transfert
 (MobileNetV3), choix du seuil sur la validation, mesure sur le test, export.
 Résultats dans ml/modele/ : modele.onnx, modele.json et rapport.md.
@@ -20,7 +22,8 @@ import timm
 import torch
 from PIL import Image, ImageFilter
 from torch import nn
-from torch.utils.data import DataLoader, Dataset
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from torchvision import transforms as T
 
 import photos_olivier
@@ -30,14 +33,18 @@ CULTURES = ("Tomato", "Potato", "Pepper")
 AUTRE = "Autre"
 ESPECES_DE_TEST = ("Apple", "Grape", "Strawberry")  # jamais montrées pendant l'apprentissage
 AUTRES_PAR_CLASSE = 150
+PART_WEB = 0.45  # photos d'Internet dans chaque lot : peu nombreuses, elles reviennent plus souvent
 PART_SUR_PAPIER = 0.3  # photos PlantVillage dont on change le fond pendant l'apprentissage
 TAILLE = 224
 MOYENNE, ECART_TYPE = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 # Poids appris sur ImageNet, publiés par les auteurs de timm.
 POIDS = ("https://github.com/huggingface/pytorch-image-models/releases/download/"
          "v0.1-weights/mobilenetv3_large_100_ra-f55367f5.pth")
-SEUIL_MINIMUM = 0.85
-PRECISION_VOULUE = 0.99
+SEUIL_MINIMUM = 0.5
+PRECISION_VOULUE = 0.99  # sur les photos de laboratoire
+# Sur les photos d'Internet, bien plus difficiles. Exiger plus rendrait l'application muette :
+# elle montre donc aussi les autres maladies possibles.
+PRECISION_WEB = 0.75
 
 
 # ── Données ──────────────────────────────────────────────────────────────────
@@ -103,6 +110,13 @@ def ajouter_autres(dossier, parties, numero, graine):
             coupure = int(0.85 * len(images))
             parties["train"] += images[:coupure]
             parties["val"] += images[coupure:]
+
+
+def lister_web(dossier, classes):
+    """Photos d'Internet, déjà séparées par photos_web.py : {partie: [(photo, numéro)]}."""
+    return {partie.name: [(f, classes.index(classe.name)) for classe in sorted(partie.iterdir())
+                          for f in sorted(classe.iterdir())]
+            for partie in dossier.iterdir()}
 
 
 def feuille_detouree(fichier):
@@ -183,17 +197,28 @@ def creer_modele(nombre_classes):
     return modele
 
 
-def entrainer(modele, images, nombre_classes, epoques, appareil, workers):
-    effectifs = Counter(classe for _, classe in images)
-    # Une classe rare (152 pommes de terre saines) pèse plus lourd dans l'erreur.
-    poids = torch.tensor([(len(images) / (nombre_classes * effectifs[c])) ** 0.5
-                          for c in range(nombre_classes)], device=appareil)
-    erreur = nn.CrossEntropyLoss(weight=poids, label_smoothing=0.05)
-    donnees = Feuilles(images, APPRENTISSAGE, PART_SUR_PAPIER, autre=nombre_classes - 1)
-    lots = DataLoader(donnees, batch_size=48, shuffle=True, num_workers=workers, drop_last=True)
+def tirage(labo, web, nombre):
+    """Choisit les photos de chaque époque : PART_WEB vient d'Internet. Une classe rare
+    (152 pommes de terre saines) est montrée plus souvent."""
+    poids = []
+    for images, part in ((labo, 1 - PART_WEB), (web, PART_WEB)):
+        effectifs = Counter(classe for _, classe in images)
+        bruts = np.array([effectifs[classe] ** -0.5 for _, classe in images])
+        poids.append(part * bruts / bruts.sum())
+    return WeightedRandomSampler(np.concatenate(poids), nombre)
+
+
+def entrainer(modele, labo, web, autre, o, appareil):
+    """Renvoie la moyenne des derniers états du modèle : elle est plus stable que le dernier."""
+    erreur = nn.CrossEntropyLoss(label_smoothing=0.05)
+    donnees = Feuilles(labo + web, APPRENTISSAGE, PART_SUR_PAPIER, autre)
+    lots = DataLoader(donnees, batch_size=48, sampler=tirage(labo, web, o.photos),
+                      num_workers=o.workers, drop_last=True)
     optimiseur = torch.optim.AdamW(modele.parameters(), lr=1e-3, weight_decay=0.02)
-    rythme = torch.optim.lr_scheduler.OneCycleLR(optimiseur, 1e-3, total_steps=epoques * len(lots))
-    for epoque in range(epoques):
+    rythme = torch.optim.lr_scheduler.OneCycleLR(
+        optimiseur, 1e-3, total_steps=o.epoques * len(lots))
+    moyenne = AveragedModel(modele, multi_avg_fn=get_ema_multi_avg_fn(0.998), use_buffers=True)
+    for epoque in range(o.epoques):
         modele.train()
         debut, somme = time.time(), 0.0
         for n, (x, y) in enumerate(lots, 1):
@@ -202,10 +227,12 @@ def entrainer(modele, images, nombre_classes, epoques, appareil, workers):
             perte.backward()
             optimiseur.step()
             rythme.step()
+            moyenne.update_parameters(modele)
             somme += perte.item()
             if n % 50 == 0:
                 print(f"époque {epoque + 1}, lot {n}/{len(lots)}, erreur {somme / n:.3f},"
                       f" {time.time() - debut:.0f} s", flush=True)
+    return moyenne.module
 
 
 @torch.no_grad()
@@ -217,11 +244,16 @@ def probabilites(modele, images, appareil, workers, papier=0, autre=None):
 
 
 # ── Évaluation ───────────────────────────────────────────────────────────────
-def choisir_seuil(p, y):
-    """Plus petit seuil (0,85 au moins) dont les réponses acceptées sont justes à 99 % sur la validation."""
-    confiance, juste = p.max(1), p.argmax(1) == y
+def donne_reponse(p, seuil):
+    """L'application répond si le modèle est assez sûr et ne dit pas « Autre » (dernière classe)."""
+    return (p.max(1) >= seuil) & (p.argmax(1) != p.shape[1] - 1)
+
+
+def choisir_seuil(labo, web):
+    """Plus petit seuil qui atteint les deux précisions voulues sur la validation."""
     for seuil in np.arange(SEUIL_MINIMUM, 0.96, 0.01):
-        if juste[confiance >= seuil].mean() >= PRECISION_VOULUE:
+        justes = [(p.argmax(1) == y)[donne_reponse(p, seuil)].mean() for p, y in (labo, web)]
+        if justes[0] >= PRECISION_VOULUE and justes[1] >= PRECISION_WEB:
             break
     return round(float(seuil), 2)
 
@@ -240,6 +272,13 @@ def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
     def refusees(q):
         return 100 * ((q.argmax(1) == n - 1) | (q.max(1) < seuil)).mean()
 
+    web, y_web = fonds["web"]
+    connues = y_web != n - 1  # photos d'Internet de tomate, pomme de terre et poivron
+    repond, juste_web = donne_reponse(web, seuil), web.argmax(1) == y_web
+    trois = web[:, :-1].argsort(1)[:, -3:]  # sans « Autre »
+    parmi_trois = (trois == y_web[:, None]).any(1)[connues].mean()
+    malades_web = connues & ~saines[y_web]
+
     def justes(q, vraies):
         q_accepte = q.max(1) >= seuil
         return (f"{100 * (q.argmax(1) == vraies)[q_accepte].mean():.1f} % "
@@ -247,9 +286,23 @@ def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
 
     lignes = [
         "# Évaluation du modèle", "",
-        f"Entraîné le {date.today():%d/%m/%Y} sur PlantVillage et sur les photos d'olivier d'Uğuz : "
+        f"Entraîné le {date.today():%d/%m/%Y} sur PlantVillage, les photos d'olivier d'Uğuz et PlantDoc : "
         + ", ".join(f"{v} images ({k})" for k, v in effectifs.items())
         + f". {epoques} époques.", "",
+        "## Photos trouvées sur Internet (PlantDoc)", "",
+        "C'est la mesure la plus proche d'un usage réel : jardins, champs, plusieurs feuilles.", "",
+        "| Mesure sur des photos jamais vues | Valeur |", "| --- | --- |",
+        f"| Photos de tomate, pomme de terre et poivron | {connues.sum()} |",
+        f"| Bonne maladie en première position | {100 * juste_web[connues].mean():.0f} % |",
+        f"| Bonne réponse parmi les trois plus probables | {100 * parmi_trois:.0f} % |",
+        f"| L'application donne une réponse | {100 * repond[connues].mean():.0f} % |",
+        f"| ... et cette réponse est juste | {100 * juste_web[connues & repond].mean():.0f} % |",
+        (f"| Plantes malades annoncées saines | {int((malades_web & repond & saines[web.argmax(1)]).sum())}"
+         f" sur {int(malades_web.sum())} |"),
+        f"| Autres plantes refusées | {100 * (~repond[~connues]).mean():.0f} % |",
+        (f"| Espèces jamais vues refusées ({', '.join(ESPECES_DE_TEST)}) "
+         f"| {100 * (~donne_reponse(fonds['autres_web'], seuil)).mean():.0f} % |"),
+        "", "## Photos de laboratoire", "",
         "| Mesure sur le jeu de test | Valeur |", "| --- | --- |",
         f"| Précision globale (objectif ≥ 90 %) | {100 * precision:.2f} % |",
         f"| Seuil de confiance | {seuil:.2f} |",
@@ -264,9 +317,9 @@ def rapport(classes, effectifs, epoques, p, y, fonds, seuil, duree_ms):
         f"| Tomate, pomme de terre, poivron sur papier clair | {justes(*fonds['test_papier'])} |",
         f"| Olivier sur table en bois, fond jamais appris | {justes(*fonds['bois'])} |",
         f"| Temps d'inférence ONNX sur processeur (médiane) | {duree_ms:.0f} ms |", "",
-        "Toutes les images sont prises sur fond uni, une feuille à la fois. **La précision sur de",
-        "vraies photos de champ sera plus faible** : elle reste à mesurer avec les photos du groupe.",
-        "", "## Résultats par classe", "",
+        "Ces images sont prises sur fond uni, une feuille à la fois : le résultat y est bien meilleur que",
+        "dans un jardin. Une mesure avec les photos du groupe reste à faire.",
+        "", "## Résultats par classe (laboratoire)", "",
         "| Classe | Précision | Rappel | F1 | Images |", "| --- | --- | --- | --- | --- |",
     ]
     for i, classe in enumerate(classes[:-1]):
@@ -312,32 +365,45 @@ def main():
     options = argparse.ArgumentParser(description=re.split("\n", __doc__)[0])
     options.add_argument("--donnees", type=Path, required=True)
     options.add_argument("--olivier", type=Path, required=True)
+    options.add_argument("--web", type=Path, required=True)
     options.add_argument("--sortie", type=Path, default=Path(__file__).parent / "modele")
-    options.add_argument("--epoques", type=int, default=5)
+    options.add_argument("--epoques", type=int, default=8)
+    options.add_argument("--photos", type=int, default=14000, help="photos par époque")
+    options.add_argument("--poids", type=Path,
+                         help="refaire les mesures d'un modele.pt, sans réapprendre")
     options.add_argument("--workers", type=int, default=2)
     o = options.parse_args()
     torch.manual_seed(2027)
     appareil = "cuda" if torch.cuda.is_available() else "cpu"
 
     classes, parties = separer(o.donnees, o.olivier)
+    web = lister_web(o.web, classes)
     effectifs = {nom: len(images) for nom, images in parties.items()}
+    effectifs |= {f"{nom}, Internet": len(images) for nom, images in web.items()}
     print(f"{len(classes)} classes, {effectifs}, calcul sur {appareil}", flush=True)
 
     modele = creer_modele(len(classes)).to(appareil)
-    entrainer(modele, parties["train"], len(classes), o.epoques, appareil, o.workers)
-    seuil = choisir_seuil(*probabilites(modele, parties["val"], appareil, o.workers))
+    autre = len(classes) - 1
+    if o.poids:
+        modele.load_state_dict(torch.load(o.poids, map_location=appareil, weights_only=True))
+    else:
+        modele = entrainer(modele, parties["train"], web["train"], autre, o, appareil)
+    o.sortie.mkdir(parents=True, exist_ok=True)
+    torch.save(modele.state_dict(), o.sortie / "modele.pt")
+    seuil = choisir_seuil(probabilites(modele, parties["val"], appareil, o.workers),
+                          probabilites(modele, web["val"], appareil, o.workers))
     p, y = probabilites(modele, parties["test"], appareil, o.workers)
     # Le modèle regarde-t-il la feuille ou le fond ? On remesure avec un autre fond.
-    autre = len(classes) - 1
     plantvillage = [(f, c) for f, c in parties["test"] if not classes[c].startswith("Olive")]
     fonds = {
         "autres": probabilites(modele, parties["autres"], appareil, o.workers)[0],
         "autres_papier": probabilites(modele, parties["autres"], appareil, o.workers, 1, autre)[0],
         "test_papier": probabilites(modele, plantvillage, appareil, o.workers, 1),
+        "web": probabilites(modele, web["test"], appareil, o.workers),
+        "autres_web": probabilites(modele, web["autres"], appareil, o.workers)[0],
         "bois": probabilites(modele, parties["bois"], appareil, o.workers),
     }
 
-    o.sortie.mkdir(parents=True, exist_ok=True)
     exporter(modele, o.sortie / "modele.onnx")
     duree = verifier_onnx(modele, o.sortie / "modele.onnx", parties["test"])
     precision, texte = rapport(classes, effectifs, o.epoques, p, y, fonds, seuil, duree)

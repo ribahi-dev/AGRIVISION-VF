@@ -43,7 +43,7 @@ export default {
   meteo_moyen: 'Une journée humide est prévue. Aérez les cultures et évitez de mouiller le feuillage.',
   meteo_eleve: 'Deux jours humides et doux de suite : temps idéal pour le mildiou. Contrôlez tomates et pommes de terre chaque jour.',
   meteoPluie: 'pluie {mm} mm', meteoHumide: '{heures} h humides',
-  meteoNote: 'Estimation d’après les critères de Smith. Données : Open-Meteo.',
+  meteoNote: 'Estimation d’après les critères de Hutton. Données : Open-Meteo.',
   meteoErreur: 'La météo n’est pas disponible pour le moment.',
   aujourdhui: 'Aujourd’hui', demain: 'Demain', apresDemain: 'Après-dem.',
   // Scan
@@ -61,10 +61,12 @@ export default {
   confiance: 'Confiance : {valeur} %',
   simulation: 'Résultat simulé : le modèle d’IA n’est pas encore installé. Ne pas en tenir compte.',
   incertainAide: 'Reprenez la photo : une seule feuille, nette, de près, en plein jour.',
+  possiblesTitre: 'Maladies à comparer', possiblesAide: 'Ces maladies se ressemblent. Ouvrez les fiches et comparez les symptômes avec votre plante.',
   attenteAide: 'La photo est enregistrée. Elle sera analysée au retour de la connexion.',
   refuseAide: 'Le serveur n’a pas pu lire cette photo. Prenez-en une autre.',
   saineAide: 'Surveillez vos plants et refaites une photo si des taches apparaissent.',
   envoyerMaintenant: 'Envoyer maintenant', voirFiche: 'Voir la fiche et les conseils',
+  ecouter: 'Écouter les conseils', arreterLecture: 'Arrêter la lecture',
   signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
   introuvable: 'Cet élément n’est plus disponible.',
   culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
@@ -81,7 +83,7 @@ export default {
   // Suivi après le diagnostic
   planTitre: 'Votre plan d’action', planAide: 'Cochez une étape pour commencer le suivi de cette plante.',
   controlePrevu: 'Contrôle prévu le {date}', controleMaintenant: 'C’est le moment de vérifier cette plante.',
-  controler: 'Reprendre une photo', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
+  controler: 'Reprendre une photo', pasMieux: 'Pas mieux : revoir dans 7 jours', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
   planGuerie: 'Bravo, cette plante va mieux ! Continuez à la surveiller.',
   plantesASuivre: 'Plantes à suivre', etapesFaites: '{faites} étape(s) sur {total}',
   // Fiche
@@ -139,6 +141,7 @@ export default {
   erreur_mot_de_passe_incorrect: 'Mot de passe incorrect.',
   erreur_position_refusee: 'La position est refusée. Vous pouvez l’autoriser dans les réglages.',
   erreur_position_introuvable: 'Position introuvable. Activez la localisation ou touchez la carte.',
+  erreur_voix_absente: 'Ce téléphone n’a pas de voix dans cette langue. Ajoutez-la dans ses réglages.',
   erreur_plante_non_malade: 'Seule une plante malade peut être signalée.',
   erreur_complet_quota: 'Limite de diagnostics complets atteinte. Réessayez plus tard.',
   erreur_complet_echec: 'L’IA en ligne n’a pas répondu. Réessayez dans un instant.',

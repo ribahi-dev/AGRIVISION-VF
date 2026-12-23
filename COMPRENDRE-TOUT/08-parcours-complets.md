@@ -105,11 +105,29 @@ Si le serveur refuse le `refresh`, la session se ferme. Si le réseau est coupé
 3. *Accepter et lancer* : l'accord est enregistré sur le téléphone.
 4. `POST /api/scans/{id}/complet` avec `{"accord": true}`.
 5. L'API vérifie : photo de cette personne, accord, moins de 20 demandes en 24 heures.
-6. `expert.py` envoie la photo, la consigne et le format attendu.
-7. Le premier modèle est saturé ? Le suivant est essayé.
+6. `expert.py` envoie la photo, la consigne et le format attendu à plusieurs modèles en même temps.
+7. Le plus précis est saturé ? On prend la réponse d'un autre.
 8. La réponse est contrôlée, enregistrée dans MongoDB, puis affichée.
 9. La même photo dans la même langue ne sera pas renvoyée.
 
+## Parcours 6. Après le diagnostic
+
+1. Le résultat dit « mildiou ». `useFiche` lit la fiche, d'abord sur le téléphone.
+2. `PlanAction.js` transforme les conseils de la fiche en étapes à cocher.
+3. Première étape cochée : `changerSuivi` crée le suivi, avec un contrôle 7 jours plus tard.
+4. Le suivi est écrit dans SQLite. **Il n'est pas envoyé au serveur** : il marche donc sans réseau.
+5. La plante apparaît sur l'accueil, dans « Plantes à suivre ».
+6. Sept jours après, l'accueil propose de reprendre une photo. La plante va mieux, ou on la revoit dans 7 jours.
+
+## Parcours 7. Prévenir le mildiou avec la météo
+
+1. L'agriculteur a choisi sa zone et accepte l'envoi de sa position arrondie.
+2. `GET /api/weather` : l'API arrondit la position à 10 km environ et cherche dans Redis.
+3. Rien dans Redis ? Elle demande les prévisions à Open-Meteo, puis les garde une heure.
+4. `resumer_jours` range les heures par jour. Un jour est favorable si la température reste à 10 °C ou plus et si l'air est très humide pendant 6 heures.
+5. Deux jours favorables de suite : risque **élevé**. Ce sont les **critères de Hutton**, étudiés au Royaume-Uni. **Ils n'ont pas été vérifiés au Maroc**, dites-le au jury.
+6. Le service est en panne : l'application l'écrit. Elle n'annonce jamais « risque faible » sans données.
+
 ## Exercice
 
-Racontez un sixième parcours : *un administrateur corrige une fiche en arabe*. Départ : `Fiche.js`, fonction `enregistrer`. Arrivée : l'agriculteur lit la nouvelle version. Cherchez surtout **quand la clé Redis est effacée**, dans `vues/maladies.py`.
+Racontez un huitième parcours : *un administrateur corrige une fiche en arabe*. Départ : `Fiche.js`, fonction `enregistrer`. Arrivée : l'agriculteur lit la nouvelle version. Cherchez surtout **quand la clé Redis est effacée**, dans `vues/maladies.py`.

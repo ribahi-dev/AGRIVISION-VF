@@ -69,6 +69,10 @@ describe('plan d’action', () => {
     await store.dispatch(chargerSuivis());
     await fireEvent.press(await screen.findByText(fr.controler));
     expect(navigation.navigate).toHaveBeenCalledWith('Onglets', { screen: 'Scan' });
+    // La plante ne va pas mieux : le contrôle est repoussé d'une semaine.
+    await fireEvent.press(screen.getByText(fr.pasMieux));
+    await waitFor(() => expect(screen.queryByText(fr.controleMaintenant)).toBeNull());
+    expect(Date.parse(store.getState().suivis.plantes.x.controle)).toBeGreaterThan(Date.now());
   });
 
   it('un nouveau suivi n’efface pas les anciens', async () => {
@@ -86,18 +90,28 @@ describe('plan d’action', () => {
     expect(partage.mock.calls[0][0].message).toContain('• Retirer les feuilles');
   });
 
+  const complet = {
+    est_une_plante: true, plante: 'Rosier', nom_scientifique: '', etat: 'maladie', probleme: 'Rouille',
+    certitude: 'elevee', gravite: 'faible', resume: 'Un champignon.', symptomes: [], causes: ['Pluie'],
+    traitements: ['Couper'], prevention: [], autres_possibilites: [], maladie: null,
+  };
+  const incertain = { ...malade, resultat: 'incertain', maladie: null, complet_disponible: true };
+
   it('le diagnostic complet a aussi son plan, et ses détails s’ouvrent', async () => {
-    const complet = {
-      est_une_plante: true, plante: 'Rosier', nom_scientifique: '', etat: 'maladie', probleme: 'Rouille',
-      certitude: 'elevee', gravite: 'faible', resume: 'Un champignon.', symptomes: [], causes: ['Pluie'],
-      traitements: ['Couper'], prevention: [], autres_possibilites: [],
-    };
     await local.ecrireReglage('complet:x:fr', complet);
-    await afficherResultat({ ...malade, resultat: 'incertain', maladie: null, complet_disponible: true });
+    await afficherResultat(incertain);
     expect(await screen.findByLabelText('Couper')).toBeTruthy();
     expect(screen.queryByText('Pluie')).toBeNull();
+    expect(screen.queryByText(fr.signalerFoyer)).toBeNull(); // la rouille n'a pas de fiche
     await fireEvent.press(screen.getByText(fr.causes));
     expect(await screen.findByText('Pluie')).toBeTruthy();
+  });
+
+  it('un foyer reconnu seulement par l’IA en ligne peut être signalé', async () => {
+    await local.ecrireReglage('complet:x:fr', { ...complet, maladie: malade.maladie });
+    await afficherResultat(incertain);
+    await fireEvent.press(await screen.findByText(fr.signalerFoyer));
+    expect(navigation.navigate).toHaveBeenCalledWith('Signalement', { id: 'x' });
   });
 });
 

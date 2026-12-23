@@ -18,6 +18,7 @@ from ..droits import EstTechnicien
 from ..erreurs import PANNE_REDIS, ErreurApi
 from ..foyers import limite_activite, publier
 from ..models import Diagnostic, Maladie, Utilisateur
+from .diagnostics import maladie_reconnue
 
 journal = logging.getLogger("core")
 
@@ -125,12 +126,17 @@ class Signalements(APIView):
         diagnostic = get_object_or_404(
             Diagnostic, id=d["diagnostic_id"], utilisateur=request.user
         )
-        if diagnostic.resultat != Diagnostic.Resultat.MALADE:
+        maladie = diagnostic.maladie
+        if diagnostic.resultat == Diagnostic.Resultat.INCERTAIN:
+            # Notre modèle a hésité, mais le diagnostic complet a pu reconnaître la maladie.
+            maladie = maladie_reconnue(mongo().diagnostics_complets.find_one(
+                {"diagnostic_id": str(diagnostic.id)}))
+        if maladie is None:
             raise ErreurApi(400, "plante_non_malade", "Seule une plante malade se signale.")
         signalement = {
             "uuid": str(uuid.uuid5(ESPACE, str(diagnostic.id))),
             "utilisateur_id": request.user.id,
-            "maladie_id": diagnostic.maladie_id,
+            "maladie_id": maladie.id,
             "position": {"type": "Point", "coordinates": [d["longitude"], d["latitude"]]},
             "commentaire": d["commentaire"],
             "statut": "en_attente",

@@ -97,14 +97,19 @@ TAILLE_IMAGE_MAX = 5 * 1024 * 1024
 
 # ── Diagnostic complet par une IA en ligne (facultatif) ──────────────────────
 GEMINI_CLE = env("GEMINI_CLE", "")
-# Essayés dans l'ordre : le suivant prend le relais si le premier est saturé. Le dernier est moins
-# précis, mais presque toujours disponible avec l'offre gratuite.
+# Du plus précis au plus rapide. Tous sont interrogés en même temps : avec l'offre gratuite, les
+# premiers sont souvent saturés, et le dernier répond presque toujours en quelques secondes.
 GEMINI_MODELES = (
     env("GEMINI_MODELES") or "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite").split(",")
 EXPERT_DELAI = 50  # secondes au total : moins que les 60 s de gunicorn
-EXPERT_RESERVE = 20  # secondes gardées pour le dernier modèle, le plus disponible
-EXPERT_PAUSE = 2  # secondes avant un second tour
+EXPERT_PATIENCE = 6  # secondes laissées aux modèles les plus précis
+EXPERT_PAUSE = 1  # secondes avant le second essai d'un modèle
 EXPERT_MAX_PAR_JOUR = 20  # par utilisateur, pour protéger le quota gratuit
+
+# ── Météo et risque de mildiou ───────────────────────────────────────────────
+METEO_URL = "https://api.open-meteo.com/v1/forecast"  # sans clé, usage non commercial
+METEO_DELAI = 6  # secondes
+CACHE_METEO_SECONDES = 3600
 
 MEDIA_ROOT = BASE_DIR / "media"
 MODELE_DIR = Path(env("MODELE_DIR", BASE_DIR / "modele"))

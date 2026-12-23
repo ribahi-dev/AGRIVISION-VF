@@ -396,213 +396,245 @@ Les deux écrans : le même formulaire, avec ou sans `inscription`.
  9  import { Halo } from '../composants/Fond';
 10  import LigneAlerte from '../composants/LigneAlerte';
 11  import LigneDiagnostic from '../composants/LigneDiagnostic';
-12  import { Entree, Tactile, Verre } from '../composants/Verre';
-13  import { useLangue, useT } from '../i18n';
-14  import { chargerAlertes, lireAlerte, nombreNonLues } from '../store/foyers';
-15  import { preparerHorsLigne, synchroniser } from '../store/historique';
-16  import { couleurs, degrades, espace, rayon, voile } from '../theme';
+12  import LigneSuivi from '../composants/LigneSuivi';
+13  import MeteoPlantes from '../composants/MeteoPlantes';
+14  import { Entree, Tactile, Verre } from '../composants/Verre';
+15  import { useLangue, useT } from '../i18n';
+16  import { chargerAlertes, lireAlerte, nombreNonLues } from '../store/foyers';
+17  import { preparerHorsLigne, synchroniser } from '../store/historique';
+18  import { chargerSuivis } from '../store/suivis';
+19  import { couleurs, degrades, espace, rayon, voile } from '../theme';
 ```
 
 Imports.
 
 ```javascript
-18  /** Grande tuile : l'action principale de l'application. */
-19  function TuileScan({ onPress }) {
-20    const t = useT();
-21    return (
-22      <Tactile onPress={onPress} accessibilityLabel={t('scannerPlante')} style={styles.scan}>
-23        <LinearGradient colors={degrades.principal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-24          style={StyleSheet.absoluteFill} />
-25        <Halo couleur="#FFFFFF" taille={300} opacite={0.3} style={styles.scanHalo} />
-26        <Ionicons name="leaf" size={150} color="rgba(255,255,255,0.13)" style={styles.scanFeuille} />
-27        <View style={styles.scanIcone}><Ionicons name="scan" size={26} color="#FFFFFF" /></View>
-28        <View>
-29          <Texte type="titre" style={styles.scanTitre}>{t('scannerPlante')}</Texte>
-30          <Texte style={styles.scanAide}>{t('scannerAide')}</Texte>
-31        </View>
-32      </Tactile>
-33    );
-34  }
+21  /** Grande tuile : l'action principale de l'application. */
+22  function TuileScan({ onPress }) {
+23    const t = useT();
+24    return (
+25      <Tactile onPress={onPress} accessibilityLabel={t('scannerPlante')} style={styles.scan}>
+26        <LinearGradient colors={degrades.principal} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+27          style={StyleSheet.absoluteFill} />
+28        <Halo couleur="#FFFFFF" taille={300} opacite={0.3} style={styles.scanHalo} />
+29        <Ionicons name="leaf" size={150} color="rgba(255,255,255,0.13)" style={styles.scanFeuille} />
+30        <View style={styles.scanIcone}><Ionicons name="scan" size={26} color="#FFFFFF" /></View>
+31        <View>
+32          <Texte type="titre" style={styles.scanTitre}>{t('scannerPlante')}</Texte>
+33          <Texte style={styles.scanAide}>{t('scannerAide')}</Texte>
+34        </View>
+35      </Tactile>
+36    );
+37  }
 ```
 
 Grande tuile « Scanner une plante ».
 
 ```javascript
-36  /** Petite tuile de la grille : une icône, une valeur, un libellé. */
-37  function Tuile({ icone, couleur, valeur, libelle, onPress, large }) {
-38    return (
-39      <Verre onPress={onPress} style={[styles.tuile, large && styles.tuileLarge]}>
-40        <View style={[styles.tuileIcone, { backgroundColor: voile(couleur, 0.16) }]}>
-41          <Ionicons name={icone} size={19} color={couleur} />
-42        </View>
-43        <View style={large && styles.souple}>
-44          <Texte poids={700} numberOfLines={1} style={large ? styles.valeurTexte : styles.valeur}>{valeur}</Texte>
-45          <Texte type="petit" numberOfLines={2}>{libelle}</Texte>
-46        </View>
-47      </Verre>
-48    );
-49  }
+39  /** Petite tuile de la grille : une icône, une valeur, un libellé. */
+40  function Tuile({ icone, couleur, valeur, libelle, onPress, large }) {
+41    return (
+42      <Verre onPress={onPress} style={[styles.tuile, large && styles.tuileLarge]}>
+43        <View style={[styles.tuileIcone, { backgroundColor: voile(couleur, 0.16) }]}>
+44          <Ionicons name={icone} size={19} color={couleur} />
+45        </View>
+46        <View style={large && styles.souple}>
+47          <Texte poids={700} numberOfLines={1} style={large ? styles.valeurTexte : styles.valeur}>{valeur}</Texte>
+48          <Texte type="petit" numberOfLines={2}>{libelle}</Texte>
+49        </View>
+50      </Verre>
+51    );
+52  }
 ```
 
 Petite tuile : icône, valeur et libellé.
 
 ```javascript
-51  export default function Accueil({ navigation }) {
-52    const t = useT();
-53    const langue = useLangue();
-54    const dispatch = useDispatch();
-55    const utilisateur = useSelector((e) => e.session.utilisateur);
-56    const { liste, chargement, erreur } = useSelector((e) => e.historique);
-57    const { alertes } = useSelector((e) => e.foyers);
-58    const nonLues = useSelector(nombreNonLues);
-59    const agriculteur = utilisateur.role === 'agriculteur';
-60    const zone = utilisateur.latitude != null;
+54  export default function Accueil({ navigation }) {
+55    const t = useT();
+56    const langue = useLangue();
+57    const dispatch = useDispatch();
+58    const utilisateur = useSelector((e) => e.session.utilisateur);
+59    const { liste, chargement, erreur } = useSelector((e) => e.historique);
+60    const { alertes } = useSelector((e) => e.foyers);
+61    const nonLues = useSelector(nombreNonLues);
+62    const suivis = useSelector((e) => e.suivis.plantes);
+63    // Les contrôles les plus urgents d'abord.
+64    const aSuivre = liste.filter((d) => suivis[d.id] && !suivis[d.id].guerie)
+65      .sort((a, b) => suivis[a.id].controle.localeCompare(suivis[b.id].controle));
+66    const agriculteur = utilisateur.role === 'agriculteur';
+67    const zone = utilisateur.latitude != null;
 ```
 
-Lit utilisateur, historique et alertes. Vérifie le rôle et la zone.
+Lit utilisateur, historique, alertes et plantes suivies (la plus urgente d'abord). Vérifie le rôle et la zone.
 
 ```javascript
-62    const actualiser = useCallback(() => {
-63      dispatch(synchroniser());
-64      dispatch(chargerAlertes());
-65    }, [dispatch]);
+69    const actualiser = useCallback(() => {
+70      dispatch(synchroniser());
+71      dispatch(chargerAlertes());
+72    }, [dispatch]);
 ```
 
 Actualiser : synchronise et charge les alertes.
 
 ```javascript
-66    // À chaque retour sur l'accueil : envoi des photos en attente et nouvelles alertes.
-67    useFocusEffect(actualiser);
-68    useEffect(() => { dispatch(preparerHorsLigne()); }, [dispatch, langue]);
+73    // À chaque retour sur l'accueil : envoi des photos en attente et nouvelles alertes.
+74    useFocusEffect(actualiser);
+75    useEffect(() => { dispatch(preparerHorsLigne()); }, [dispatch, langue]);
+76    useEffect(() => { dispatch(chargerSuivis()); }, [dispatch]);
 ```
 
-Le fait à chaque retour sur l'écran, et prépare les fiches hors ligne.
+Le fait à chaque retour sur l'écran, prépare les fiches hors ligne et lit les suivis.
 
 ```javascript
-70    return (
-71      <Ecran onglet rafraichissement={
-72        <RefreshControl refreshing={chargement} onRefresh={actualiser} tintColor={couleurs.violetClair}
-73          colors={[couleurs.violet]} progressBackgroundColor={couleurs.fondHaut} />
-74      }>
+78    return (
+79      <Ecran onglet rafraichissement={
+80        <RefreshControl refreshing={chargement} onRefresh={actualiser} tintColor={couleurs.violetClair}
+81          colors={[couleurs.violet]} progressBackgroundColor={couleurs.fondHaut} />
+82      }>
 ```
 
 Permet de tirer vers le bas pour actualiser.
 
 ```javascript
-75        <Entree style={styles.haut}>
-76          <View style={styles.souple}>
-77            <Texte type="petit" poids={500}>{t(`role_${utilisateur.role}`)}</Texte>
-78            <Texte type="titre" numberOfLines={1}>{t('bonjour', { nom: utilisateur.nom.split(' ')[0] })}</Texte>
-79          </View>
-80          {agriculteur && (
-81            <View>
-82              <BoutonIcone icone="notifications-outline" libelle={t('alertes')}
-83                onPress={() => navigation.navigate('Alertes')} />
-84              {nonLues > 0 && <View style={styles.pointAlerte} />}
-85            </View>
-86          )}
-87        </Entree>
+83        <Entree style={styles.haut}>
+84          <View style={styles.souple}>
+85            <Texte type="petit" poids={500}>{t(`role_${utilisateur.role}`)}</Texte>
+86            <Texte type="titre" numberOfLines={1}>{t('bonjour', { nom: utilisateur.nom.split(' ')[0] })}</Texte>
+87          </View>
+88          {agriculteur && (
+89            <View>
+90              <BoutonIcone icone="notifications-outline" libelle={t('alertes')}
+91                onPress={() => navigation.navigate('Alertes')} />
+92              {nonLues > 0 && <View style={styles.pointAlerte} />}
+93            </View>
+94          )}
+95        </Entree>
 ```
 
 Rôle, bonjour (premier mot du nom) et cloche.
 
 ```javascript
- 89        <Entree rang={1}><TuileScan onPress={() => navigation.navigate('Scan')} /></Entree>
- 90        <Entree rang={2} style={styles.grille}>
- 91          <Tuile icone="pulse" couleur={couleurs.violetClair} valeur={liste.length}
- 92            libelle={t('diagnostics')} onPress={() => navigation.navigate('Historique')} />
- 93          {agriculteur ? (
- 94            <Tuile icone="notifications" couleur={couleurs.malade} valeur={alertes.length}
- 95              libelle={nonLues ? `${t('alertes')} · ${nonLues} ${t('nouvelles')}` : t('alertes')}
- 96              onPress={() => navigation.navigate('Alertes')} />
- 97          ) : (
- 98            <Tuile icone="map" couleur={couleurs.cyan} valeur={t('carte')} libelle={t('explorerCarte')}
- 99              onPress={() => navigation.navigate('Carte')} />
-100          )}
-101        </Entree>
+ 97        <Entree rang={1}><TuileScan onPress={() => navigation.navigate('Scan')} /></Entree>
+ 98        <Entree rang={2} style={styles.grille}>
+ 99          <Tuile icone="pulse" couleur={couleurs.violetClair} valeur={liste.length}
+100            libelle={t('diagnostics')} onPress={() => navigation.navigate('Historique')} />
+101          {agriculteur ? (
+102            <Tuile icone="notifications" couleur={couleurs.malade} valeur={alertes.length}
+103              libelle={nonLues ? `${t('alertes')} · ${nonLues} ${t('nouvelles')}` : t('alertes')}
+104              onPress={() => navigation.navigate('Alertes')} />
+105          ) : (
+106            <Tuile icone="map" couleur={couleurs.cyan} valeur={t('carte')} libelle={t('explorerCarte')}
+107              onPress={() => navigation.navigate('Carte')} />
+108          )}
+109        </Entree>
 ```
 
 Tuiles. La deuxième dépend du rôle.
 
 ```javascript
-102        {agriculteur && (
-103          <Entree rang={3}>
-104            <Tuile large icone={zone ? 'shield-checkmark' : 'location'} couleur={zone ? couleurs.saine : couleurs.doute}
-105              valeur={t(zone ? 'zoneActive' : 'choisirZone')} libelle={t(zone ? 'rayonZone' : 'activerZone')}
-106              onPress={() => navigation.navigate('Zone')} />
-107          </Entree>
-108        )}
+110        {agriculteur && (
+111          <Entree rang={3}>
+112            <Tuile large icone={zone ? 'shield-checkmark' : 'location'} couleur={zone ? couleurs.saine : couleurs.doute}
+113              valeur={t(zone ? 'zoneActive' : 'choisirZone')} libelle={t(zone ? 'rayonZone' : 'activerZone')}
+114              onPress={() => navigation.navigate('Zone')} />
+115          </Entree>
+116        )}
 ```
 
 Zone d'alerte, pour les agriculteurs.
 
 ```javascript
-109        <Erreur erreur={erreur} onReessayer={actualiser} />
-110
-111        {agriculteur && alertes.length > 0 && (
-112          <Entree rang={4} style={styles.groupe}>
-113            <TitrePartie titre={t('alertesRecentes')} lien={alertes.length > 2 && t('toutVoir')}
-114              onLien={() => navigation.navigate('Alertes')} />
-115            {alertes.slice(0, 2).map((a) => (
-116              <LigneAlerte key={a.id} alerte={a} onPress={() => {
-117                if (!a.lue) dispatch(lireAlerte(a.id));
-118                navigation.navigate('Alertes');
-119              }} />
-120            ))}
-121          </Entree>
-122        )}
+117        {agriculteur && zone && (
+118          <Entree rang={3}>
+119            <MeteoPlantes latitude={utilisateur.latitude} longitude={utilisateur.longitude} />
+120          </Entree>
+121        )}
 ```
 
-Erreur éventuelle, puis deux alertes au maximum. Toucher une alerte la marque comme lue.
+Risque de mildiou, si la zone est connue.
 
 ```javascript
-124        <Entree rang={5} style={styles.groupe}>
-125          <TitrePartie titre={t('derniersDiagnostics')} lien={liste.length > 3 && t('toutVoir')}
-126            onLien={() => navigation.navigate('Historique')} />
-127          {liste.length === 0 && (
-128            <Vide icone="leaf-outline" titre={t('aucunDiagnostic')} aide={t('aucunDiagnosticAide')} />
-129          )}
-130          {liste.slice(0, 3).map((d) => (
-131            <LigneDiagnostic key={d.id} diagnostic={d}
-132              onPress={() => navigation.navigate('Resultat', { id: d.id })} />
-133          ))}
-134        </Entree>
-135      </Ecran>
-136    );
-137  }
+122        <Erreur erreur={erreur} onReessayer={actualiser} />
+123
+124        {aSuivre.length > 0 && (
+125          <Entree rang={3} style={styles.groupe}>
+126            <TitrePartie titre={t('plantesASuivre')} />
+127            {aSuivre.slice(0, 3).map((d) => (
+128              <LigneSuivi key={d.id} diagnostic={d} suivi={suivis[d.id]}
+129                onPress={() => navigation.navigate('Resultat', { id: d.id })} />
+130            ))}
+131          </Entree>
+132        )}
+```
+
+Erreur éventuelle, puis trois plantes à suivre au maximum.
+
+```javascript
+134        {agriculteur && alertes.length > 0 && (
+135          <Entree rang={4} style={styles.groupe}>
+136            <TitrePartie titre={t('alertesRecentes')} lien={alertes.length > 2 && t('toutVoir')}
+137              onLien={() => navigation.navigate('Alertes')} />
+138            {alertes.slice(0, 2).map((a) => (
+139              <LigneAlerte key={a.id} alerte={a} onPress={() => {
+140                if (!a.lue) dispatch(lireAlerte(a.id));
+141                navigation.navigate('Alertes');
+142              }} />
+143            ))}
+144          </Entree>
+145        )}
+```
+
+Deux alertes au maximum. Toucher une alerte la marque comme lue.
+
+```javascript
+147        <Entree rang={5} style={styles.groupe}>
+148          <TitrePartie titre={t('derniersDiagnostics')} lien={liste.length > 3 && t('toutVoir')}
+149            onLien={() => navigation.navigate('Historique')} />
+150          {liste.length === 0 && (
+151            <Vide icone="leaf-outline" titre={t('aucunDiagnostic')} aide={t('aucunDiagnosticAide')} />
+152          )}
+153          {liste.slice(0, 3).map((d) => (
+154            <LigneDiagnostic key={d.id} diagnostic={d}
+155              onPress={() => navigation.navigate('Resultat', { id: d.id })} />
+156          ))}
+157        </Entree>
+158      </Ecran>
+159    );
+160  }
 ```
 
 Trois derniers diagnostics, ou un message si la liste est vide.
 
 ```javascript
-139  const styles = StyleSheet.create({
-140    haut: { flexDirection: 'row', alignItems: 'center', gap: espace.m },
-141    souple: { flex: 1 },
-142    pointAlerte: {
-143      position: 'absolute', top: 1, end: 1, width: 12, height: 12, borderRadius: 6,
-144      backgroundColor: couleurs.malade, borderWidth: 2, borderColor: couleurs.fond,
-145    },
-146    scan: {
-147      minHeight: 196, borderRadius: rayon.l, padding: espace.l - 4, justifyContent: 'space-between',
-148      overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
-149      boxShadow: `0 18px 44px ${voile(couleurs.violet, 0.36)}`,
-150    },
-151    scanHalo: { position: 'absolute', top: -140, end: -90 },
-152    scanFeuille: { position: 'absolute', end: -22, bottom: -30, transform: [{ rotate: '-14deg' }] },
-153    scanIcone: {
-154      width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-155      backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)',
-156    },
-157    scanTitre: { fontSize: 27, lineHeight: 34, color: '#FFFFFF' },
-158    scanAide: { color: 'rgba(255,255,255,0.88)' },
-159    grille: { flexDirection: 'row', gap: espace.m },
-160    tuile: { flex: 1, minHeight: 138, justifyContent: 'space-between' },
-161    tuileLarge: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 0 },
-162    tuileIcone: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-163    valeur: { fontSize: 28, lineHeight: 36 },
-164    valeurTexte: { fontSize: 16, lineHeight: 23 },
-165    groupe: { gap: 12 },
-166  });
+162  const styles = StyleSheet.create({
+163    haut: { flexDirection: 'row', alignItems: 'center', gap: espace.m },
+164    souple: { flex: 1 },
+165    pointAlerte: {
+166      position: 'absolute', top: 1, end: 1, width: 12, height: 12, borderRadius: 6,
+167      backgroundColor: couleurs.malade, borderWidth: 2, borderColor: couleurs.fond,
+168    },
+169    scan: {
+170      minHeight: 196, borderRadius: rayon.l, padding: espace.l - 4, justifyContent: 'space-between',
+171      overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
+172      boxShadow: `0 18px 44px ${voile(couleurs.violet, 0.36)}`,
+173    },
+174    scanHalo: { position: 'absolute', top: -140, end: -90 },
+175    scanFeuille: { position: 'absolute', end: -22, bottom: -30, transform: [{ rotate: '-14deg' }] },
+176    scanIcone: {
+177      width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+178      backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)',
+179    },
+180    scanTitre: { fontSize: 27, lineHeight: 34, color: '#FFFFFF' },
+181    scanAide: { color: 'rgba(255,255,255,0.88)' },
+182    grille: { flexDirection: 'row', gap: espace.m },
+183    tuile: { flex: 1, minHeight: 138, justifyContent: 'space-between' },
+184    tuileLarge: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 0 },
+185    tuileIcone: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+186    valeur: { fontSize: 28, lineHeight: 36 },
+187    valeurTexte: { fontSize: 16, lineHeight: 23 },
+188    groupe: { gap: 12 },
+189  });
 ```
 
 Styles.
@@ -911,165 +943,193 @@ Styles.
  7  import Anneau from '../composants/Anneau';
  8  import { Bouton, Ecran, Message, Pastille, Texte, Vide } from '../composants/base';
  9  import DiagnosticComplet from '../composants/DiagnosticComplet';
-10  import { cleResultat } from '../composants/LigneDiagnostic';
-11  import { Entree, Verre } from '../composants/Verre';
-12  import { useT } from '../i18n';
-13  import { vibrer } from '../services/vibration';
-14  import { useNoms } from '../services/useNoms';
-15  import { synchroniser } from '../store/historique';
-16  import { couleurs, espace, rayon, styleResultat } from '../theme';
+10  import MaladiesPossibles from '../composants/MaladiesPossibles';
+11  import { cleResultat } from '../composants/LigneDiagnostic';
+12  import PlanAction from '../composants/PlanAction';
+13  import { Entree, Verre } from '../composants/Verre';
+14  import { useT } from '../i18n';
+15  import { vibrer } from '../services/vibration';
+16  import { useFiche } from '../services/useFiche';
+17  import { useNoms } from '../services/useNoms';
+18  import { synchroniser } from '../store/historique';
+19  import { couleurs, espace, rayon, styleResultat } from '../theme';
 ```
 
 Imports.
 
 ```javascript
-18  const AIDES = {
-19    saine: 'saineAide', incertain: 'incertainAide', en_attente: 'attenteAide', refuse: 'refuseAide',
-20  };
+21  const AIDES = {
+22    saine: 'saineAide', incertain: 'incertainAide', en_attente: 'attenteAide', refuse: 'refuseAide',
+23  };
 ```
 
 Phrase d'aide selon le résultat.
 
 ```javascript
-22  export default function Resultat({ route, navigation }) {
-23    const t = useT();
-24    const dispatch = useDispatch();
-25    const { nomMaladie, nomCulture } = useNoms();
-26    const { liste, chargement } = useSelector((e) => e.historique);
-27    const d = liste.find((x) => x.id === route.params.id);
-28    const resultat = d?.resultat;
+25  export default function Resultat({ route, navigation }) {
+26    const t = useT();
+27    const dispatch = useDispatch();
+28    const { nomMaladie, nomCulture } = useNoms();
+29    const { liste, chargement } = useSelector((e) => e.historique);
+30    const d = liste.find((x) => x.id === route.params.id);
+31    const resultat = d?.resultat;
+32    const fiche = useFiche(resultat === 'malade' ? d.maladie?.id : null);
 ```
 
-Retrouve le diagnostic grâce à l'identifiant reçu.
+Retrouve le diagnostic grâce à l'identifiant reçu, puis sa fiche.
 
 ```javascript
-29    useEffect(() => {
-30      if (resultat === 'saine') vibrer.succes();
-31      else if (resultat) vibrer.attention();
-32    }, [resultat]);
-33    if (!d) return <Ecran><Vide icone="alert-circle-outline" titre={t('introuvable')} /></Ecran>;
+33    useEffect(() => {
+34      if (resultat === 'saine') vibrer.succes();
+35      else if (resultat) vibrer.attention();
+36    }, [resultat]);
+37    if (!d) return <Ecran><Vide icone="alert-circle-outline" titre={t('introuvable')} /></Ecran>;
 ```
 
 Vibre selon le résultat. Introuvable : message.
 
 ```javascript
-35    // Sans réseau, on montre l'avis provisoire calculé par le téléphone.
-36    const vu = d.avis && d.resultat === 'en_attente' ? { ...d, ...d.avis } : d;
-37    const modele = styleResultat[vu.resultat] ?? styleResultat.incertain;
+39    // Sans réseau, on montre l'avis provisoire calculé par le téléphone.
+40    const vu = d.avis && d.resultat === 'en_attente' ? { ...d, ...d.avis } : d;
+41    const modele = styleResultat[vu.resultat] ?? styleResultat.incertain;
 ```
 
 Sans réseau, montre l'avis du téléphone.
 
 ```javascript
-38    // Plante inconnue de notre modèle : l'IA en ligne prend le relais, sa réponse remplace la carte.
-39    const relais = d.resultat === 'incertain' && d.complet_disponible;
-40    const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
+42    // Plante inconnue de notre modèle : l'IA en ligne prend le relais, sa réponse remplace la carte.
+43    const relais = d.resultat === 'incertain' && d.complet_disponible;
+44    const aReprendre = (d.resultat === 'incertain' && !relais) || d.resultat === 'refuse';
+45    const autrePhoto = () => navigation.navigate('Onglets', { screen: 'Scan' });
+46    const signaler = () => navigation.navigate('Signalement', { id: d.id });
 ```
 
-Décide si Gemini prend le relais et si on conseille une autre photo.
+Décide si Gemini prend le relais et si on conseille une autre photo. Prépare deux déplacements vers d'autres écrans.
 
 ```javascript
-41    return (
-42      <Ecran teinte={modele.couleur}>
-43        <Entree>
-44          <View style={styles.cadre}>
-45            {d.image ? <Image source={{ uri: d.image }} style={StyleSheet.absoluteFill} />
-46              : <Ionicons name="leaf" size={90} color={couleurs.bordure} />}
-47            <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(7,7,15,0.9)']}
-48              locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
-49            {!(relais && d.complet) && (
-50              <View style={styles.pastille}><Pastille texte={t(cleResultat(vu.resultat))} modele={modele} /></View>
-51            )}
-52          </View>
-53        </Entree>
+47    return (
+48      <Ecran teinte={modele.couleur}>
+49        <Entree>
+50          <View style={styles.cadre}>
+51            {d.image ? <Image source={{ uri: d.image }} style={StyleSheet.absoluteFill} />
+52              : <Ionicons name="leaf" size={90} color={couleurs.bordure} />}
+53            <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(7,7,15,0.9)']}
+54              locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+55            {!(relais && d.complet) && (
+56              <View style={styles.pastille}><Pastille texte={t(cleResultat(vu.resultat))} modele={modele} /></View>
+57            )}
+58          </View>
+59        </Entree>
 ```
 
 Photo et statut.
 
 ```javascript
-54        {d.simulation && <Message ton="doute">{t('simulation')}</Message>}
-55        {vu !== d && <Message ton="doute">{t('avisProvisoire')}</Message>}
+60        {d.simulation && <Message ton="doute">{t('simulation')}</Message>}
+61        {vu !== d && <Message ton="doute">{t('avisProvisoire')}</Message>}
 ```
 
 Avertit si le résultat est simulé ou provisoire.
 
 ```javascript
-56        {!relais && (
-57          <Entree rang={1}>
-58            <Verre teinte={modele.couleur} style={styles.verdict}>
-59              <View style={styles.verdictTexte}>
-60                <Texte type="titre" style={styles.nom}>
-61                  {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
-62                </Texte>
-63                {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
-64                {AIDES[vu.resultat] && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
-65              </View>
-66              {vu.confiance != null && vu.resultat !== 'incertain' && (
-67                <View accessible accessibilityLabel={t('confiance', { valeur: Math.round(vu.confiance * 100) })}>
-68                  <Anneau valeur={vu.confiance} legende={t('confianceCourt')} couleur={modele.couleur} />
-69                </View>
-70              )}
-71            </Verre>
-72          </Entree>
-73        )}
+62        {!relais && (
+63          <Entree rang={1}>
+64            <Verre teinte={modele.couleur} style={styles.verdict}>
+65              <View style={styles.verdictTexte}>
+66                <Texte type="titre" style={styles.nom}>
+67                  {nomMaladie(vu.maladie) ?? nomCulture(vu.culture) ?? t(cleResultat(vu.resultat))}
+68                </Texte>
+69                {vu.maladie && <Texte type="petit">{nomCulture(vu.culture)}</Texte>}
+70                {AIDES[vu.resultat] && <Texte type="petit">{t(AIDES[vu.resultat])}</Texte>}
+71              </View>
+72              {vu.confiance != null && vu.resultat !== 'incertain' && (
+73                <View accessible accessibilityLabel={t('confiance', { valeur: Math.round(vu.confiance * 100) })}>
+74                  <Anneau valeur={vu.confiance} legende={t('confianceCourt')} couleur={modele.couleur} />
+75                </View>
+76              )}
+77            </Verre>
+78          </Entree>
+79        )}
 ```
 
 Verdict : nom, culture, aide et anneau de confiance.
 
 ```javascript
-75        {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
-76          <DiagnosticComplet key={d.id} diagnostic={d} />
-77        )}
+81        {vu.possibles?.length > 0 && !(relais && d.complet) && (
+82          <Entree rang={2}>
+83            <MaladiesPossibles maladies={vu.possibles}
+84              onFiche={(id) => navigation.navigate('Fiche', { id })} />
+85          </Entree>
+86        )}
+```
+
+Maladies à comparer, si le modèle hésite. Cachées quand Gemini a déjà donné son diagnostic.
+
+```javascript
+88        {fiche?.traitements?.length > 0 && (
+89          <Entree rang={2}>
+90            <PlanAction id={d.id} etapes={fiche.traitements} onControler={autrePhoto}
+91              nom={`${nomCulture(d.culture)} : ${nomMaladie(d.maladie)}`} />
+92          </Entree>
+93        )}
+```
+
+Plan d'action, à partir des conseils de la fiche.
+
+```javascript
+95        {d.complet_disponible && ['malade', 'saine', 'incertain'].includes(d.resultat) && (
+96          <DiagnosticComplet key={d.id} diagnostic={d} onControler={autrePhoto} onSignaler={signaler} />
+97        )}
 ```
 
 Diagnostic complet, si le serveur le propose.
 
 ```javascript
-79        <Entree rang={2} style={styles.actions}>
-80          {d.resultat === 'en_attente' && (
-81            <Bouton icone="cloud-upload" titre={t('envoyerMaintenant')} charge={chargement}
-82              onPress={() => dispatch(synchroniser())} />
-83          )}
-84          {vu.maladie && (
-85            <Bouton icone="reader" titre={t('voirFiche')} variante={vu === d ? 'plein' : 'ligne'}
-86              onPress={() => navigation.navigate('Fiche', { id: vu.maladie.id })} />
-87          )}
-88          {d.resultat === 'malade' && (
-89            <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')}
-90              onPress={() => navigation.navigate('Signalement', { id: d.id })} />
-91          )}
-92          {d.resultat !== 'en_attente' && (
-93            <Bouton variante={aReprendre ? 'plein' : 'ligne'} icone="scan" titre={t('autrePhoto')}
-94              onPress={() => navigation.navigate('Onglets', { screen: 'Scan' })} />
-95          )}
+ 99        <Entree rang={2} style={styles.actions}>
+100          {d.resultat === 'en_attente' && (
+101            <Bouton icone="cloud-upload" titre={t('envoyerMaintenant')} charge={chargement}
+102              onPress={() => dispatch(synchroniser())} />
+103          )}
+104          {vu.maladie && (
+105            <Bouton icone="reader" titre={t('voirFiche')} variante={vu === d ? 'plein' : 'ligne'}
+106              onPress={() => navigation.navigate('Fiche', { id: vu.maladie.id })} />
+107          )}
+108          {d.resultat === 'malade' && (
+109            <Bouton variante="ligne" icone="megaphone-outline" titre={t('signalerFoyer')}
+110              onPress={signaler} />
+111          )}
+112          {d.resultat !== 'en_attente' && (
+113            <Bouton variante={aReprendre ? 'plein' : 'ligne'} icone="scan" titre={t('autrePhoto')}
+114              onPress={autrePhoto} />
+115          )}
 ```
 
 Actions selon la situation : envoyer, voir la fiche, signaler, refaire une photo.
 
 ```javascript
- 96        </Entree>
- 97        <Texte type="petit" style={styles.note}>{t('avertissement')}</Texte>
- 98      </Ecran>
- 99    );
-100  }
+116        </Entree>
+117        <Texte type="petit" style={styles.note}>{t('avertissement')}</Texte>
+118      </Ecran>
+119    );
+120  }
 ```
 
 Avertissement permanent.
 
 ```javascript
-102  const styles = StyleSheet.create({
-103    cadre: {
-104      width: '100%', aspectRatio: 1.15, borderRadius: rayon.l, overflow: 'hidden', borderWidth: 1,
-105      borderColor: couleurs.bordure, backgroundColor: couleurs.verre, alignItems: 'center',
-106      justifyContent: 'center',
-107    },
-108    pastille: { position: 'absolute', bottom: espace.m, start: espace.m },
-109    verdict: { flexDirection: 'row', alignItems: 'center', gap: espace.m, padding: espace.l - 4 },
-110    verdictTexte: { flex: 1, gap: espace.xs },
-111    nom: { fontSize: 24, lineHeight: 31 },
-112    actions: { gap: 12 },
-113    note: { textAlign: 'center', fontSize: 13 },
-114  });
+122  const styles = StyleSheet.create({
+123    cadre: {
+124      width: '100%', aspectRatio: 1.15, borderRadius: rayon.l, overflow: 'hidden', borderWidth: 1,
+125      borderColor: couleurs.bordure, backgroundColor: couleurs.verre, alignItems: 'center',
+126      justifyContent: 'center',
+127    },
+128    pastille: { position: 'absolute', bottom: espace.m, start: espace.m },
+129    verdict: { flexDirection: 'row', alignItems: 'center', gap: espace.m, padding: espace.l - 4 },
+130    verdictTexte: { flex: 1, gap: espace.xs },
+131    nom: { fontSize: 24, lineHeight: 31 },
+132    actions: { gap: 12 },
+133    note: { textAlign: 'center', fontSize: 13 },
+134  });
 ```
 
 Styles.
@@ -1089,170 +1149,179 @@ Styles.
  6  import { lireErreur } from '../api/client';
  7  import { lireFiche, modifierFiche } from '../api/routes';
  8  import { Bouton, Champ, Ecran, Erreur, Message, Squelette, Texte } from '../composants/base';
- 9  import { Entree, Verre } from '../composants/Verre';
-10  import { useLangue, useT } from '../i18n';
-11  import { useNoms } from '../services/useNoms';
-12  import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
-13  import { cleFiche } from '../store/historique';
-14  import { couleurs, espace, voile } from '../theme';
+ 9  import Ecouter from '../composants/Ecouter';
+10  import { Entree, Verre } from '../composants/Verre';
+11  import { useLangue, useT } from '../i18n';
+12  import { useNoms } from '../services/useNoms';
+13  import { ecrireReglage, lireReglage } from '../stockage/baseLocale';
+14  import { cleFiche } from '../store/historique';
+15  import { couleurs, espace, voile } from '../theme';
 ```
 
 Imports.
 
 ```javascript
-16  const PARTIES = ['symptomes', 'causes', 'traitements'];
-17  const STYLES = {
-18    symptomes: ['eye', couleurs.malade], causes: ['bug', couleurs.doute], traitements: ['medkit', couleurs.saine],
-19  };
+17  const PARTIES = ['symptomes', 'causes', 'traitements'];
+18  const STYLES = {
+19    symptomes: ['eye', couleurs.malade], causes: ['bug', couleurs.doute], traitements: ['medkit', couleurs.saine],
+20  };
 ```
 
 Trois parties, avec icône et couleur.
 
 ```javascript
-21  export default function Fiche({ route }) {
-22    const t = useT();
-23    const langue = useLangue();
-24    const { nomCulture } = useNoms();
-25    const { id } = route.params;
-26    const administrateur = useSelector((e) => e.session.utilisateur.role === 'administrateur');
-27    const [fiche, setFiche] = useState(null);
-28    const [horsLigne, setHorsLigne] = useState(false);
-29    const [erreur, setErreur] = useState(null);
-30    const [textes, setTextes] = useState(null); // non nul pendant une modification
-31    const [charge, setCharge] = useState(false);
+22  export default function Fiche({ route }) {
+23    const t = useT();
+24    const langue = useLangue();
+25    const { nomCulture } = useNoms();
+26    const { id } = route.params;
+27    const administrateur = useSelector((e) => e.session.utilisateur.role === 'administrateur');
+28    const [fiche, setFiche] = useState(null);
+29    const [horsLigne, setHorsLigne] = useState(false);
+30    const [erreur, setErreur] = useState(null);
+31    const [textes, setTextes] = useState(null); // non nul pendant une modification
+32    const [charge, setCharge] = useState(false);
 ```
 
 État : fiche, hors ligne, erreur, textes en cours de modification.
 
 ```javascript
-33    const charger = useCallback(async () => {
-34      setErreur(null);
-35      const cle = cleFiche(id, langue);
-36      try {
-37        const recue = await lireFiche(id, langue);
-38        setFiche(recue);
-39        setHorsLigne(false);
-40        await ecrireReglage(cle, recue);
+34    const charger = useCallback(async () => {
+35      setErreur(null);
+36      const cle = cleFiche(id, langue);
+37      try {
+38        const recue = await lireFiche(id, langue);
+39        setFiche(recue);
+40        setHorsLigne(false);
+41        await ecrireReglage(cle, recue);
 ```
 
 Télécharge la fiche et en garde une copie.
 
 ```javascript
-41      } catch (e) {
-42        // Sans réseau, on affiche la dernière version enregistrée si elle existe.
-43        const enregistree = await lireReglage(cle);
-44        if (enregistree) {
-45          setFiche(enregistree);
-46          setHorsLigne(true);
-47        } else {
-48          setErreur(lireErreur(e));
-49        }
-50      }
-51    }, [id, langue]);
-52    useEffect(() => { charger(); }, [charger]);
+42      } catch (e) {
+43        // Sans réseau, on affiche la dernière version enregistrée si elle existe.
+44        const enregistree = await lireReglage(cle);
+45        if (enregistree) {
+46          setFiche(enregistree);
+47          setHorsLigne(true);
+48        } else {
+49          setErreur(lireErreur(e));
+50        }
+51      }
+52    }, [id, langue]);
+53    useEffect(() => { charger(); }, [charger]);
 ```
 
 Sans réseau, lit la copie. Aucune copie : erreur.
 
 ```javascript
-54    async function enregistrer() {
-55      setCharge(true);
-56      setErreur(null);
-57      try {
-58        const champs = Object.fromEntries(PARTIES.map((p) => [
-59          p, textes[p].split('\n').map((l) => l.trim()).filter(Boolean),
-60        ]));
-61        setFiche(await modifierFiche(id, langue, champs));
-62        setTextes(null);
-63      } catch (e) {
-64        setErreur(lireErreur(e));
-65      }
-66      setCharge(false);
-67    }
+55    async function enregistrer() {
+56      setCharge(true);
+57      setErreur(null);
+58      try {
+59        const champs = Object.fromEntries(PARTIES.map((p) => [
+60          p, textes[p].split('\n').map((l) => l.trim()).filter(Boolean),
+61        ]));
+62        setFiche(await modifierFiche(id, langue, champs));
+63        setTextes(null);
+64      } catch (e) {
+65        setErreur(lireErreur(e));
+66      }
+67      setCharge(false);
+68    }
 ```
 
 Enregistre : chaque ligne du texte devient une phrase de la liste.
 
 ```javascript
-69    if (!fiche) {
-70      return <Ecran>{erreur ? <Erreur erreur={erreur} onReessayer={charger} /> : <Squelette />}</Ecran>;
-71    }
+70    if (!fiche) {
+71      return <Ecran>{erreur ? <Erreur erreur={erreur} onReessayer={charger} /> : <Squelette />}</Ecran>;
+72    }
 ```
 
 Chargement ou erreur.
 
 ```javascript
-72    return (
-73      <Ecran>
-74        <View>
-75          <Texte type="petit" poids={600} style={styles.culture}>{nomCulture(fiche.culture)}</Texte>
-76          <Texte type="titre">{fiche.nom}</Texte>
-77        </View>
-78        {horsLigne && <Message>{t('horsLigne')}</Message>}
+73    return (
+74      <Ecran>
+75        <View>
+76          <Texte type="petit" poids={600} style={styles.culture}>{nomCulture(fiche.culture)}</Texte>
+77          <Texte type="titre">{fiche.nom}</Texte>
+78        </View>
+79        {horsLigne && <Message>{t('horsLigne')}</Message>}
 ```
 
 Culture, nom et mention hors ligne.
 
 ```javascript
-79        {PARTIES.map((partie, rang) => (textes ? (
-80          <Champ key={partie} libelle={t(partie)} aide={t('uneParLigne')} multiline
-81            value={textes[partie]} onChangeText={(x) => setTextes({ ...textes, [partie]: x })} />
-82        ) : (
+80        {PARTIES.map((partie, rang) => (textes ? (
+81          <Champ key={partie} libelle={t(partie)} aide={t('uneParLigne')} multiline
+82            value={textes[partie]} onChangeText={(x) => setTextes({ ...textes, [partie]: x })} />
+83        ) : (
 ```
 
 En modification : un champ par partie.
 
 ```javascript
-83          <Entree key={partie} rang={rang + 1}>
-84            <Verre style={styles.partie}>
-85              <View style={styles.titre}>
-86                <View style={[styles.icone, { backgroundColor: voile(STYLES[partie][1], 0.16) }]}>
-87                  <Ionicons name={STYLES[partie][0]} size={19} color={STYLES[partie][1]} />
-88                </View>
-89                <Texte type="sousTitre">{t(partie)}</Texte>
-90              </View>
-91              {fiche[partie].map((ligne) => (
-92                <View key={ligne} style={styles.ligne}>
-93                  <View style={[styles.puce, { backgroundColor: STYLES[partie][1] }]} />
-94                  <Texte style={styles.souple}>{ligne}</Texte>
-95                </View>
-96              ))}
-97            </Verre>
-98          </Entree>
-99        )))}
+ 84          <Entree key={partie} rang={rang + 1}>
+ 85            <Verre style={styles.partie}>
+ 86              <View style={styles.titre}>
+ 87                <View style={[styles.icone, { backgroundColor: voile(STYLES[partie][1], 0.16) }]}>
+ 88                  <Ionicons name={STYLES[partie][0]} size={19} color={STYLES[partie][1]} />
+ 89                </View>
+ 90                <Texte type="sousTitre">{t(partie)}</Texte>
+ 91              </View>
+ 92              {fiche[partie].map((ligne) => (
+ 93                <View key={ligne} style={styles.ligne}>
+ 94                  <View style={[styles.puce, { backgroundColor: STYLES[partie][1] }]} />
+ 95                  <Texte style={styles.souple}>{ligne}</Texte>
+ 96                </View>
+ 97              ))}
+ 98            </Verre>
+ 99          </Entree>
+100        )))}
 ```
 
 En lecture : une carte par partie.
 
 ```javascript
-100        <Erreur erreur={erreur} />
-101        {administrateur && !horsLigne && (textes ? (
-102          <>
-103            <Bouton titre={t('enregistrer')} charge={charge} onPress={enregistrer} />
-104            <Bouton variante="ligne" titre={t('annuler')} onPress={() => setTextes(null)} />
-105          </>
-106        ) : (
-107          <Bouton variante="ligne" icone="create" titre={t('modifier')} onPress={() => setTextes(
-108            Object.fromEntries(PARTIES.map((p) => [p, fiche[p].join('\n')])))} />
-109        ))}
-110        <Texte type="petit">{t('avertissement')}</Texte>
-111      </Ecran>
-112    );
-113  }
+101        {!textes && (
+102          <Ecouter phrases={[fiche.nom, ...PARTIES.flatMap((p) => [t(p), ...fiche[p]])]} />
+103        )}
+```
+
+Bouton « Écouter » : la voix lit le nom, puis chaque partie.
+
+```javascript
+104        <Erreur erreur={erreur} />
+105        {administrateur && !horsLigne && (textes ? (
+106          <>
+107            <Bouton titre={t('enregistrer')} charge={charge} onPress={enregistrer} />
+108            <Bouton variante="ligne" titre={t('annuler')} onPress={() => setTextes(null)} />
+109          </>
+110        ) : (
+111          <Bouton variante="ligne" icone="create" titre={t('modifier')} onPress={() => setTextes(
+112            Object.fromEntries(PARTIES.map((p) => [p, fiche[p].join('\n')])))} />
+113        ))}
+114        <Texte type="petit">{t('avertissement')}</Texte>
+115      </Ecran>
+116    );
+117  }
 ```
 
 Boutons de l'administrateur et avertissement.
 
 ```javascript
-115  const styles = StyleSheet.create({
-116    culture: { color: couleurs.violetClair },
-117    partie: { gap: 12, padding: espace.l - 4 },
-118    titre: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-119    icone: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-120    ligne: { flexDirection: 'row', gap: 12 },
-121    puce: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
-122    souple: { flex: 1 },
-123  });
+119  const styles = StyleSheet.create({
+120    culture: { color: couleurs.violetClair },
+121    partie: { gap: 12, padding: espace.l - 4 },
+122    titre: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+123    icone: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+124    ligne: { flexDirection: 'row', gap: 12 },
+125    puce: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
+126    souple: { flex: 1 },
+127  });
 ```
 
 Styles.
@@ -1528,226 +1597,315 @@ Styles.
  7  import { listerMaladies } from '../api/routes';
  8  import { Bouton, BoutonIcone, Choix, Erreur, Pastille, Texte } from '../composants/base';
  9  import Carte from '../composants/Carte';
-10  import { Entree, VerreFlou } from '../composants/Verre';
+10  import { Entree, Tactile, VerreFlou } from '../composants/Verre';
 11  import { CASABLANCA } from '../config';
 12  import { formaterDate, formaterDistance, useLangue, useT } from '../i18n';
 13  import { maPosition } from '../services/position';
-14  import { useNoms } from '../services/useNoms';
-15  import { chargerFoyers, deciderFoyer } from '../store/foyers';
-16  import { couleurs, espace, HAUTEUR_BARRE, rayon, styleStatut } from '../theme';
-17
-18  const RAYON_KM = 50;
+14  import { evaluerRisque } from '../services/risque';
+15  import { useFiche } from '../services/useFiche';
+16  import { useNoms } from '../services/useNoms';
+17  import { chargerFoyers, deciderFoyer } from '../store/foyers';
+18  import { couleurs, espace, HAUTEUR_BARRE, rayon, styleRisque, styleStatut } from '../theme';
+19
+20  const RAYON_KM = 50;
 ```
 
 Imports et rayon de recherche : 50 km.
 
 ```javascript
-20  function DetailFoyer({ foyer, avecDistance, onFermer }) {
-21    const t = useT();
-22    const langue = useLangue();
-23    const dispatch = useDispatch();
-24    const role = useSelector((e) => e.session.utilisateur.role);
-25    const { nomMaladie } = useNoms();
-26    const [charge, setCharge] = useState(null);
-27    const [erreur, setErreur] = useState(null);
+22  /** Un chiffre important de la zone. Avec onPress, il mène au foyer concerné. */
+23  function Chiffre({ valeur, libelle, couleur, onPress }) {
+24    const contenu = (
+25      <>
+26        <Texte poids={700} numberOfLines={1} style={[styles.valeur, { color: couleur }]}>{valeur}</Texte>
+27        <Texte type="petit" numberOfLines={2} style={styles.libelle}>{libelle}</Texte>
+28      </>
+29    );
+30    return onPress
+31      ? <Tactile onPress={onPress} accessibilityLabel={`${libelle} : ${valeur}`} style={styles.chiffre}>{contenu}</Tactile>
+32      : <View style={styles.chiffre}>{contenu}</View>;
+33  }
 ```
 
-Panneau d'un foyer.
+Une case avec un chiffre important. Avec `onPress`, elle devient un bouton.
 
 ```javascript
-29    async function decider(statut) {
-30      setCharge(statut);
-31      setErreur(null);
-32      const resultat = await dispatch(deciderFoyer({ id: foyer.id, statut }));
-33      setCharge(null);
-34      if (resultat.error) setErreur(resultat.payload);
-35      else if (statut === 'rejete') onFermer();
-36    }
+35  /** Situation de la zone : niveau de risque, chiffres, maladie dominante et conseil. */
+36  function Situation({ foyers, onFoyer, onScanner }) {
+37    const t = useT();
+38    const langue = useLangue();
+39    const { nomMaladie } = useNoms();
+40    const { niveau, proche, dominante, confirmes, nonConfirmes } = evaluerRisque(foyers);
+```
+
+Demande à `evaluerRisque` de résumer la zone.
+
+```javascript
+41    return (
+42      <View style={styles.situation}>
+43        <Pastille texte={t(`risque_${niveau}`)} modele={styleRisque[niveau]} />
+44        {proche && (
+45          <View style={styles.chiffres}>
+46            <Chiffre valeur={confirmes} libelle={t('foyersConfirmes')} couleur={couleurs.malade} />
+47            <Chiffre valeur={nonConfirmes} libelle={t('foyersAVerifier')} couleur={couleurs.doute} />
+48            <Chiffre valeur={formaterDistance(proche.distance_m, langue)} libelle={t('plusProche')}
+49              couleur={couleurs.cyan} onPress={() => onFoyer(proche.id)} />
+50          </View>
+51        )}
+52        {dominante && (
+53          <Texte type="petit">
+54            {t('maladieDominante', { maladie: nomMaladie(dominante.maladie), total: dominante.total })}
+55          </Texte>
+56        )}
+57        <Texte>{t(`conseil_${niveau}`)}</Texte>
+58        <Bouton icone="scan" titre={t('controlerPlants')} onPress={onScanner} />
+59      </View>
+60    );
+61  }
+```
+
+Niveau de risque, trois chiffres, maladie la plus signalée, conseil et bouton pour contrôler ses plants.
+
+```javascript
+63  function DetailFoyer({ foyer, avecDistance, onFermer, onFiche }) {
+64    const t = useT();
+65    const langue = useLangue();
+66    const dispatch = useDispatch();
+67    const role = useSelector((e) => e.session.utilisateur.role);
+68    const { nomMaladie } = useNoms();
+69    const fiche = useFiche(foyer.maladie.id);
+70    const [charge, setCharge] = useState(null);
+71    const [erreur, setErreur] = useState(null);
+```
+
+Panneau d'un foyer, avec la fiche de sa maladie.
+
+```javascript
+73    async function decider(statut) {
+74      setCharge(statut);
+75      setErreur(null);
+76      const resultat = await dispatch(deciderFoyer({ id: foyer.id, statut }));
+77      setCharge(null);
+78      if (resultat.error) setErreur(resultat.payload);
+79      else if (statut === 'rejete') onFermer();
+80    }
 ```
 
 Envoie la décision. Un foyer rejeté ferme le panneau.
 
 ```javascript
-38    return (
-39      <ScrollView style={styles.defile} contentContainerStyle={styles.detail}>
-40        <View style={styles.entete}>
-41          <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
-42          <BoutonIcone icone="close" libelle={t('fermer')} onPress={onFermer} />
-43        </View>
-44        <Texte type="sousTitre">{nomMaladie(foyer.maladie)}</Texte>
-45        <Texte type="petit">
-46          {avecDistance
-47            && `${t('aDistance', { distance: formaterDistance(foyer.distance_m, langue) })} · `}
-48          {formaterDate(foyer.date, langue)}
-49          {foyer.est_le_mien && ` · ${t('votreSignalement')}`}
-50        </Texte>
-51        {!!foyer.commentaire && <Texte>{foyer.commentaire}</Texte>}
-52        <Erreur erreur={erreur} />
+ 82    return (
+ 83      <ScrollView style={styles.defile} contentContainerStyle={styles.detail}>
+ 84        <View style={styles.entete}>
+ 85          <Pastille texte={t(`statut_${foyer.statut}`)} modele={styleStatut[foyer.statut]} />
+ 86          <BoutonIcone icone="close" libelle={t('fermer')} onPress={onFermer} />
+ 87        </View>
+ 88        <Texte type="sousTitre">{nomMaladie(foyer.maladie)}</Texte>
+ 89        <Texte type="petit">
+ 90          {avecDistance
+ 91            && `${t('aDistance', { distance: formaterDistance(foyer.distance_m, langue) })} · `}
+ 92          {formaterDate(foyer.date, langue)}
+ 93          {foyer.est_le_mien && ` · ${t('votreSignalement')}`}
+ 94        </Texte>
+ 95        {!!foyer.commentaire && <Texte>{foyer.commentaire}</Texte>}
+ 96        {fiche && [['aSurveiller', 'symptomes', couleurs.malade], ['gestesUtiles', 'traitements', couleurs.saine]]
+ 97          .map(([titre, partie, couleur]) => (
+ 98            <View key={partie} style={styles.conseils}>
+ 99              <Texte type="petit" poids={600} style={{ color: couleur }}>{t(titre)}</Texte>
+100              {fiche[partie].slice(0, 2).map((ligne) => <Texte key={ligne} type="petit">{`• ${ligne}`}</Texte>)}
+101            </View>
+102          ))}
+103        <Bouton variante="ligne" icone="reader" titre={t('voirFiche')} onPress={() => onFiche(foyer.maladie.id)} />
+104        <Erreur erreur={erreur} />
 ```
 
-Statut, maladie, distance, date et commentaire.
+Statut, maladie, distance, date, commentaire, deux signes à surveiller, deux gestes utiles et lien vers la fiche.
 
 ```javascript
-53        {role !== 'agriculteur' && (
-54          <View style={styles.boutons}>
-55            {foyer.statut !== 'confirme' && (
-56              <View style={styles.large}>
-57                <Bouton icone="checkmark" titre={t('confirmer')} charge={charge === 'confirme'}
-58                  onPress={() => decider('confirme')} />
-59              </View>
-60            )}
-61            <View style={styles.moitie}>
-62              <Bouton variante="danger" titre={t('rejeter')} charge={charge === 'rejete'}
-63                onPress={() => decider('rejete')} />
-64            </View>
-65          </View>
-66        )}
-67      </ScrollView>
-68    );
-69  }
+105        {role !== 'agriculteur' && (
+106          <View style={styles.boutons}>
+107            {foyer.statut !== 'confirme' && (
+108              <View style={styles.large}>
+109                <Bouton icone="checkmark" titre={t('confirmer')} charge={charge === 'confirme'}
+110                  onPress={() => decider('confirme')} />
+111              </View>
+112            )}
+113            <View style={styles.moitie}>
+114              <Bouton variante="danger" titre={t('rejeter')} charge={charge === 'rejete'}
+115                onPress={() => decider('rejete')} />
+116            </View>
+117          </View>
+118        )}
+119      </ScrollView>
+120    );
+121  }
 ```
 
 Boutons, cachés aux agriculteurs. Le serveur vérifie aussi ce droit : cacher un bouton ne protège rien.
 
 ```javascript
-71  export default function CarteFoyers({ route }) {
-72    const t = useT();
-73    const langue = useLangue();
-74    const dispatch = useDispatch();
-75    const visible = useIsFocused();
-76    const { top, bottom } = useSafeAreaInsets();
-77    const { foyers, chargement, erreur } = useSelector((e) => e.foyers);
-78    const { latitude, longitude } = useSelector((e) => e.session.utilisateur);
-79    const demande = route.params?.position; // foyer ouvert depuis une alerte
-80    const [centre, setCentre] = useState(
-81      demande ?? (latitude != null ? { latitude, longitude } : CASABLANCA));
+123  export default function CarteFoyers({ route, navigation }) {
+124    const t = useT();
+125    const langue = useLangue();
+126    const dispatch = useDispatch();
+127    const visible = useIsFocused();
+128    const { top, bottom } = useSafeAreaInsets();
+129    const { foyers, chargement, erreur } = useSelector((e) => e.foyers);
+130    const { latitude, longitude } = useSelector((e) => e.session.utilisateur);
+131    const demande = route.params?.position; // foyer ouvert depuis une alerte
+132    const [centre, setCentre] = useState(
+133      demande ?? (latitude != null ? { latitude, longitude } : CASABLANCA));
 ```
 
 Lit l'état. Le centre vient de l'alerte, sinon de la zone, sinon de Casablanca.
 
 ```javascript
-82    const vue = useRef(centre); // centre actuel de la carte, après un déplacement
-83    const [maladies, setMaladies] = useState([]);
-84    const [maladieId, setMaladieId] = useState(null);
-85    const [choisi, setChoisi] = useState(route.params?.foyerId ?? null);
-86    const [erreurPosition, setErreurPosition] = useState(null);
+134    const vue = useRef(centre); // centre actuel de la carte, après un déplacement
+135    const [maladies, setMaladies] = useState([]);
+136    const [maladieId, setMaladieId] = useState(null);
+137    const [choisi, setChoisi] = useState(route.params?.foyerId ?? null);
+138    const [replie, setReplie] = useState(false); // panneau réduit, pour voir toute la carte
+139    const [erreurPosition, setErreurPosition] = useState(null);
 ```
 
-`useRef` garde le centre actuel **sans** redessiner l'écran.
+`useRef` garde le centre actuel **sans** redessiner l'écran. `replie` réduit le panneau.
 
 ```javascript
-88    useEffect(() => {
-89      if (!demande) return;
-90      setCentre(demande);
-91      setChoisi(route.params.foyerId);
-92      setMaladieId(null);
-93    }, [demande, route.params?.foyerId]);
-94
-95    useEffect(() => {
-96      listerMaladies(langue).then(setMaladies, () => {}); // sans la liste, la carte marche quand même
-97    }, [langue]);
+141    useEffect(() => {
+142      if (!demande) return;
+143      setCentre(demande);
+144      setChoisi(route.params.foyerId);
+145      setMaladieId(null);
+146    }, [demande, route.params?.foyerId]);
+147
+148    useEffect(() => {
+149      listerMaladies(langue).then(setMaladies, () => {}); // sans la liste, la carte marche quand même
+150    }, [langue]);
 ```
 
 Réagit à une nouvelle alerte ouverte ; charge la liste des maladies.
 
 ```javascript
- 99    const chercher = useCallback(() => {
-100      dispatch(chargerFoyers({ ...centre, rayon_km: RAYON_KM, maladie_id: maladieId ?? undefined }));
-101    }, [dispatch, centre, maladieId]);
-102    useEffect(() => { if (visible) chercher(); }, [visible, chercher]);
+152    const chercher = useCallback(() => {
+153      dispatch(chargerFoyers({ ...centre, rayon_km: RAYON_KM, maladie_id: maladieId ?? undefined }));
+154    }, [dispatch, centre, maladieId]);
+155    useEffect(() => { if (visible) chercher(); }, [visible, chercher]);
 ```
 
 Cherche les foyers quand la carte devient visible ou change.
 
 ```javascript
-104    async function allerAMaPosition() {
-105      setErreurPosition(null);
-106      try {
-107        setCentre(await maPosition());
-108      } catch (e) {
-109        setErreurPosition(e);
-110      }
-111    }
-112    const suivre = useCallback((position) => { vue.current = position; }, []);
+157    async function allerAMaPosition() {
+158      setErreurPosition(null);
+159      try {
+160        setCentre(await maPosition());
+161      } catch (e) {
+162        setErreurPosition(e);
+163      }
+164    }
+165    const suivre = useCallback((position) => { vue.current = position; }, []);
 ```
 
 Va à ma position ; suit les déplacements.
 
 ```javascript
-114    const foyer = foyers.find((f) => f.id === choisi);
-115    const filtres = [
-116      { valeur: null, titre: t('toutesMaladies') },
-117      ...maladies.map((m) => ({ valeur: m.id, titre: m.nom })),
-118    ];
-119    const compte = foyers.length
-120      ? t('nombreFoyers', { nombre: foyers.length, rayon: RAYON_KM })
-121      : t('aucunFoyer', { rayon: RAYON_KM });
+167    const foyer = foyers.find((f) => f.id === choisi);
+168    const filtres = [
+169      { valeur: null, titre: t('toutesMaladies') },
+170      ...maladies.map((m) => ({ valeur: m.id, titre: m.nom })),
+171    ];
+172    const compte = foyers.length
+173      ? t('nombreFoyers', { nombre: foyers.length, rayon: RAYON_KM })
+174      : t('aucunFoyer', { rayon: RAYON_KM });
 ```
 
 Foyer choisi, liste des filtres et texte du compte.
 
 ```javascript
-122    return (
-123      <View style={styles.plein}>
-124        <Carte donnees={{ centre, marque: centre, rayonKm: RAYON_KM, foyers, zoom: demande ? 13 : 9 }}
-125          onFoyer={setChoisi} onCentre={suivre} margeHaut={top + 76} />
-126        <View pointerEvents="box-none" style={[styles.haut, { paddingTop: top + espace.s }]}>
-127          <VerreFlou style={styles.filtres}>
-128            <Choix options={filtres} valeur={maladieId} onChange={setMaladieId} />
-129          </VerreFlou>
-130          <Erreur erreur={erreurPosition ?? erreur} onReessayer={erreur && chercher} />
-131        </View>
+175    return (
+176      <View style={styles.plein}>
+177        <Carte donnees={{ centre, marque: centre, rayonKm: RAYON_KM, foyers, zoom: demande ? 13 : 9 }}
+178          onFoyer={setChoisi} onCentre={suivre} margeHaut={top + 76} />
+179        <View pointerEvents="box-none" style={[styles.haut, { paddingTop: top + espace.s }]}>
+180          <VerreFlou style={styles.filtres}>
+181            <Choix options={filtres} valeur={maladieId} onChange={setMaladieId} />
+182          </VerreFlou>
+183          <Erreur erreur={erreurPosition ?? erreur} onReessayer={erreur && chercher} />
+184        </View>
 ```
 
 Carte et filtres.
 
 ```javascript
-132        <Entree key={foyer?.id ?? 'resume'}
-133          pointerEvents="box-none" style={[styles.bas, { bottom: bottom + HAUTEUR_BARRE + espace.l }]}>
-134          <VerreFlou style={styles.panneau}>
-135            {foyer ? (
-136              // Depuis une alerte, la carte est centrée sur le foyer : la distance vaudrait 0.
-137              <DetailFoyer foyer={foyer} avecDistance={centre !== demande} onFermer={() => setChoisi(null)} />
-138            ) : (
+185        <Entree key={foyer?.id ?? 'resume'}
+186          pointerEvents="box-none" style={[styles.bas, { bottom: bottom + HAUTEUR_BARRE + espace.l }]}>
+187          <VerreFlou style={styles.panneau}>
+188            {foyer ? (
+189              // Depuis une alerte, la carte est centrée sur le foyer : la distance vaudrait 0.
+190              <DetailFoyer foyer={foyer} avecDistance={centre !== demande} onFermer={() => setChoisi(null)}
+191                onFiche={(id) => navigation.navigate('Fiche', { id })} />
+192            ) : (
 ```
 
 Panneau du foyer choisi.
 
 ```javascript
-139              <View style={styles.resume}>
-140                <View style={styles.moitie}>
-141                  <Texte poids={600}>{t('autourDeVous')}</Texte>
-142                  <Texte type="petit">{chargement ? '…' : erreur ? '–' : compte}</Texte>
-143                </View>
-144                <BoutonIcone icone="search" libelle={t('chercherIci')}
-145                  onPress={() => setCentre({ ...vue.current })} />
-146                <BoutonIcone icone="locate" libelle={t('maPosition')} onPress={allerAMaPosition} />
-147              </View>
-148            )}
-149          </VerreFlou>
-150        </Entree>
-151      </View>
-152    );
-153  }
+193              <ScrollView style={styles.defile}>
+194                <View style={styles.resume}>
+195                  <View style={styles.moitie}>
+196                    <Texte poids={600}>{t('autourDeVous')}</Texte>
+197                    <Texte type="petit">{chargement ? '…' : erreur ? '–' : compte}</Texte>
+198                  </View>
+199                  <BoutonIcone icone="search" libelle={t('chercherIci')}
+200                    onPress={() => setCentre({ ...vue.current })} />
+201                  <BoutonIcone icone="locate" libelle={t('maPosition')} onPress={allerAMaPosition} />
+202                  <BoutonIcone icone={replie ? 'chevron-up' : 'chevron-down'}
+203                    libelle={t(replie ? 'voirDetails' : 'reduire')} onPress={() => setReplie(!replie)} />
+204                </View>
 ```
 
-Sinon résumé, « Chercher ici » et « Ma position ».
+Sinon le résumé, avec « Chercher ici », « Ma position » et la flèche qui réduit.
 
 ```javascript
-155  const styles = StyleSheet.create({
-156    plein: { flex: 1, backgroundColor: couleurs.fond },
-157    haut: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: espace.m, gap: espace.s },
-158    filtres: { paddingHorizontal: espace.s, paddingVertical: 6 },
-159    bas: { position: 'absolute', start: espace.m, end: espace.m, alignItems: 'center' },
-160    panneau: { width: '100%', maxWidth: 480, borderRadius: rayon.l },
-161    resume: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: espace.m },
-162    defile: { maxHeight: 340, flexGrow: 0 },
-163    detail: { padding: espace.m + 4, gap: 10 },
-164    entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-165    boutons: { flexDirection: 'row', gap: 10, marginTop: espace.xs },
-166    large: { flex: 1.7 },
-167    moitie: { flex: 1 },
-168  });
+205                {/* Sans réponse du serveur, on n'annonce surtout pas un risque faible. */}
+206                {!chargement && !erreur && !replie && (
+207                  <Situation foyers={foyers} onFoyer={setChoisi} onScanner={() => navigation.navigate('Scan')} />
+208                )}
+209              </ScrollView>
+210            )}
+211          </VerreFlou>
+212        </Entree>
+213      </View>
+214    );
+215  }
+```
+
+La situation de la zone. Si le serveur n'a pas répondu, on n'affiche rien : annoncer un risque faible serait faux.
+
+```javascript
+217  const styles = StyleSheet.create({
+218    plein: { flex: 1, backgroundColor: couleurs.fond },
+219    haut: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: espace.m, gap: espace.s },
+220    filtres: { paddingHorizontal: espace.s, paddingVertical: 6 },
+221    bas: { position: 'absolute', start: espace.m, end: espace.m, alignItems: 'center' },
+222    panneau: { width: '100%', maxWidth: 480, borderRadius: rayon.l },
+223    resume: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: espace.m },
+224    situation: { gap: 10, paddingHorizontal: espace.m, paddingBottom: espace.m },
+225    chiffres: { flexDirection: 'row', gap: espace.s },
+226    chiffre: {
+227      flex: 1, padding: 10, borderRadius: rayon.s, borderWidth: 1, borderColor: couleurs.bordure,
+228      backgroundColor: couleurs.verre,
+229    },
+230    valeur: { fontSize: 20, lineHeight: 27 },
+231    libelle: { fontSize: 12, lineHeight: 16 },
+232    conseils: { gap: 2 },
+233    defile: { maxHeight: 340, flexGrow: 0 },
+234    detail: { padding: espace.m + 4, gap: 10 },
+235    entete: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+236    boutons: { flexDirection: 'row', gap: 10, marginTop: espace.xs },
+237    large: { flex: 1.7 },
+238    moitie: { flex: 1 },
+239  });
 ```
 
 Styles.

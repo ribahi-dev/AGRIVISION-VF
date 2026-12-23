@@ -89,96 +89,97 @@ Caméra, configuration, fichiers, polices, vibration, préparation d'image, gale
 ```json
 27      "expo-location": "~58.0.24",
 28      "expo-secure-store": "~58.0.4",
-29      "expo-sqlite": "~58.0.19",
-30      "expo-status-bar": "~58.0.6",
+29      "expo-speech": "~58.0.4",
+30      "expo-sqlite": "~58.0.19",
+31      "expo-status-bar": "~58.0.6",
 ```
 
 GPS, coffre chiffré, base SQLite, barre d'état du téléphone.
 
 ```json
-31      "react": "19.3.0",
-32      "react-dom": "^19.3.0",
-33      "react-native": "0.88.2",
+32      "react": "19.3.0",
+33      "react-dom": "^19.3.0",
+34      "react-native": "0.88.2",
 ```
 
 React et React Native.
 
 ```json
-34      "react-native-reanimated": "^4.7.1",
-35      "react-native-safe-area-context": "~5.11.1",
-36      "react-native-screens": "~4.31.0",
-37      "react-native-svg": "^15.16.0",
-38      "react-native-web": "^0.21.4",
-39      "react-native-webview": "^14.0.1",
-40      "react-native-worklets": "^0.13.3",
-41      "react-redux": "^9.3.2"
+35      "react-native-reanimated": "^4.7.1",
+36      "react-native-safe-area-context": "~5.11.1",
+37      "react-native-screens": "~4.31.0",
+38      "react-native-svg": "^15.16.0",
+39      "react-native-web": "^0.21.4",
+40      "react-native-webview": "^14.0.1",
+41      "react-native-worklets": "^0.13.3",
+42      "react-redux": "^9.3.2"
 ```
 
 Animations, zones sûres autour de l'encoche, écrans natifs, dessins SVG, version navigateur, page web intégrée (la carte), moteur des animations et lien entre React et Redux.
 
 ```json
-42    },
-43    "scripts": {
-44      "start": "expo start",
-45      "android": "expo start --android",
-46      "ios": "expo start --ios",
-47      "web": "expo start --web",
-48      "test": "jest",
-49      "lint": "eslint ."
-50    },
-51    "private": true,
+43    },
+44    "scripts": {
+45      "start": "expo start",
+46      "android": "expo start --android",
+47      "ios": "expo start --ios",
+48      "web": "expo start --web",
+49      "test": "jest",
+50      "lint": "eslint ."
+51    },
+52    "private": true,
 ```
 
 Les commandes : `npm start`, `npm test`, `npm run lint`… `private` empêche une publication accidentelle.
 
 ```json
-52    "devDependencies": {
-53      "@testing-library/react-native": "^14.1.1",
-54      "eslint": "^9.39.5",
-55      "eslint-config-expo": "~58.0.4",
-56      "jest": "^30.5.2",
-57      "jest-expo": "~58.0.17",
-58      "react-test-renderer": "^19.3.0"
-59    },
+53    "devDependencies": {
+54      "@testing-library/react-native": "^14.1.1",
+55      "eslint": "^9.39.5",
+56      "eslint-config-expo": "~58.0.4",
+57      "jest": "^30.5.2",
+58      "jest-expo": "~58.0.17",
+59      "react-test-renderer": "^19.3.0"
+60    },
 ```
 
 Outils utilisés seulement pour développer : tests et contrôle du code.
 
 ```json
-60    "jest": {
-61      "preset": "jest-expo",
-62      "testMatch": [
-63        "**/tests/*.test.js"
-64      ],
-65      "setupFiles": [
-66        "./src/tests/preparation.js"
-67      ],
+61    "jest": {
+62      "preset": "jest-expo",
+63      "testMatch": [
+64        "**/tests/*.test.js"
+65      ],
+66      "setupFiles": [
+67        "./src/tests/preparation.js"
+68      ],
 ```
 
 Où sont les tests et quoi préparer avant.
 
 ```json
-68      "collectCoverageFrom": [
-69        "src/store/*.js",
-70        "src/api/client.js",
-71        "src/services/calculModele.js",
-72        "src/services/serveur.js",
-73        "src/ecrans/*.js",
-74        "src/composants/*.js",
-75        "src/i18n/index.js",
-76        "!**/*.web.js"
-77      ],
+69      "collectCoverageFrom": [
+70        "src/store/*.js",
+71        "src/api/client.js",
+72        "src/services/calculModele.js",
+73        "src/services/serveur.js",
+74        "src/ecrans/*.js",
+75        "src/composants/*.js",
+76        "src/i18n/index.js",
+77        "!**/*.web.js"
+78      ],
 ```
 
 Fichiers mesurés par la couverture. Le `!` exclut les versions navigateur.
 
 ```json
-78      "transformIgnorePatterns": [
-79        "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|standard-navigation|react-redux|@reduxjs|immer|redux|redux-thunk|reselect))",
-80        "/node_modules/react-native-reanimated/plugin/"
-81      ]
-82    }
-83  }
+79      "transformIgnorePatterns": [
+80        "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|standard-navigation|react-redux|@reduxjs|immer|redux|redux-thunk|reselect))",
+81        "/node_modules/react-native-reanimated/plugin/"
+82      ]
+83    }
+84  }
 ```
 
 Bibliothèques à traduire avant que Jest puisse les lire.
@@ -645,11 +646,21 @@ Crée un style à partir d'une couleur et d'une icône.
 Style des quatre résultats d'un diagnostic.
 
 ```javascript
-56  export const styleStatut = {
-57    en_attente: modele(couleurs.doute, 'help-circle'),
-58    confirme: modele(couleurs.malade, 'alert-circle'),
-59    rejete: modele(couleurs.neutre, 'close-circle'),
+56  export const styleRisque = {
+57    faible: modele(couleurs.saine, 'shield-checkmark'),
+58    moyen: modele(couleurs.doute, 'eye'),
+59    eleve: modele(couleurs.malade, 'warning'),
 60  };
+```
+
+Style des trois niveaux de risque, partagé par la météo et la carte.
+
+```javascript
+62  export const styleStatut = {
+63    en_attente: modele(couleurs.doute, 'help-circle'),
+64    confirme: modele(couleurs.malade, 'alert-circle'),
+65    rejete: modele(couleurs.neutre, 'close-circle'),
+66  };
 ```
 
 Style des trois statuts d'un foyer.
@@ -842,143 +853,184 @@ Connexion, inscription et choix du serveur.
 Accueil. `{nom}` sera remplacé.
 
 ```javascript
-39    // Scan
-40    cameraNecessaire: 'La caméra sert à photographier la plante.',
-41    autoriserCamera: 'Autoriser la caméra', galerie: 'Choisir dans la galerie',
-42    prendrePhoto: 'Prendre la photo', cadrer: 'Cadrez une seule feuille, de près et bien éclairée.',
-43    analyser: 'Analyser', reprendre: 'Reprendre', analyseEnCours: 'Analyse de la photo…',
-44    allumerFlash: 'Allumer la lampe', eteindreFlash: 'Éteindre la lampe', apercu: 'Votre photo',
-45    apercuAide: 'La feuille doit être nette et bien visible.',
+39    // Météo
+40    meteoTitre: 'Mildiou : risque météo', meteoActiver: 'Accepter et activer',
+41    meteoAccord: 'L’app peut vous prévenir quand le temps favorise le mildiou. Votre zone, arrondie à 10 km environ, est envoyée au service météo Open-Meteo.',
+42    meteo_faible: 'Le temps prévu ne favorise pas le mildiou.',
+43    meteo_moyen: 'Une journée humide est prévue. Aérez les cultures et évitez de mouiller le feuillage.',
+44    meteo_eleve: 'Deux jours humides et doux de suite : temps idéal pour le mildiou. Contrôlez tomates et pommes de terre chaque jour.',
+45    meteoPluie: 'pluie {mm} mm', meteoHumide: '{heures} h humides',
+46    meteoNote: 'Estimation d’après les critères de Hutton. Données : Open-Meteo.',
+47    meteoErreur: 'La météo n’est pas disponible pour le moment.',
+48    aujourdhui: 'Aujourd’hui', demain: 'Demain', apresDemain: 'Après-dem.',
+```
+
+Risque de mildiou et météo sur l'accueil.
+
+```javascript
+49    // Scan
+50    cameraNecessaire: 'La caméra sert à photographier la plante.',
+51    autoriserCamera: 'Autoriser la caméra', galerie: 'Choisir dans la galerie',
+52    prendrePhoto: 'Prendre la photo', cadrer: 'Cadrez une seule feuille, de près et bien éclairée.',
+53    analyser: 'Analyser', reprendre: 'Reprendre', analyseEnCours: 'Analyse de la photo…',
+54    allumerFlash: 'Allumer la lampe', eteindreFlash: 'Éteindre la lampe', apercu: 'Votre photo',
+55    apercuAide: 'La feuille doit être nette et bien visible.',
 ```
 
 Scan.
 
 ```javascript
-46    // Résultat
-47    malade: 'Plante malade', saine: 'Aucune maladie détectée', incertain: 'Résultat incertain',
-48    en_attente_envoi: 'En attente d’envoi', refuse: 'Photo refusée',
-49    avisProvisoire: 'Avis provisoire du téléphone. Le serveur le vérifiera au retour du réseau.',
-50    confianceCourt: 'confiance',
-51    confiance: 'Confiance : {valeur} %',
-52    simulation: 'Résultat simulé : le modèle d’IA n’est pas encore installé. Ne pas en tenir compte.',
-53    incertainAide: 'Reprenez la photo : une seule feuille, nette, de près, en plein jour.',
-54    attenteAide: 'La photo est enregistrée. Elle sera analysée au retour de la connexion.',
-55    refuseAide: 'Le serveur n’a pas pu lire cette photo. Prenez-en une autre.',
-56    saineAide: 'Surveillez vos plants et refaites une photo si des taches apparaissent.',
-57    envoyerMaintenant: 'Envoyer maintenant', voirFiche: 'Voir la fiche et les conseils',
-58    signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
-59    introuvable: 'Cet élément n’est plus disponible.',
-60    culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
-61    culture_Olivier: 'Olivier',
+56    // Résultat
+57    malade: 'Plante malade', saine: 'Aucune maladie détectée', incertain: 'Résultat incertain',
+58    en_attente_envoi: 'En attente d’envoi', refuse: 'Photo refusée',
+59    avisProvisoire: 'Avis provisoire du téléphone. Le serveur le vérifiera au retour du réseau.',
+60    confianceCourt: 'confiance',
+61    confiance: 'Confiance : {valeur} %',
+62    simulation: 'Résultat simulé : le modèle d’IA n’est pas encore installé. Ne pas en tenir compte.',
+63    incertainAide: 'Reprenez la photo : une seule feuille, nette, de près, en plein jour.',
+64    possiblesTitre: 'Maladies à comparer', possiblesAide: 'Ces maladies se ressemblent. Ouvrez les fiches et comparez les symptômes avec votre plante.',
+65    attenteAide: 'La photo est enregistrée. Elle sera analysée au retour de la connexion.',
+66    refuseAide: 'Le serveur n’a pas pu lire cette photo. Prenez-en une autre.',
+67    saineAide: 'Surveillez vos plants et refaites une photo si des taches apparaissent.',
+68    envoyerMaintenant: 'Envoyer maintenant', voirFiche: 'Voir la fiche et les conseils',
+69    ecouter: 'Écouter les conseils', arreterLecture: 'Arrêter la lecture',
+70    signalerFoyer: 'Signaler ce foyer', autrePhoto: 'Prendre une autre photo',
+71    introuvable: 'Cet élément n’est plus disponible.',
+72    culture_Tomate: 'Tomate', 'culture_Pomme de terre': 'Pomme de terre', culture_Poivron: 'Poivron',
+73    culture_Olivier: 'Olivier',
 ```
 
 Résultat et noms des cultures.
 
 ```javascript
-62    // Diagnostic complet
-63    complet: 'Diagnostic complet', completAide: 'Une IA en ligne reconnaît toutes les plantes et explique le problème, les causes et quoi faire.',
-64    completVerifier: 'Votre plante n’est pas celle indiquée, ou vous voulez plus de détails ? Une IA en ligne examine la photo.',
-65    completAccord: 'La photo est envoyée à Google (Gemini), qui peut l’utiliser pour améliorer ses services. Votre nom et votre position ne sont pas envoyés.',
-66    completDemander: 'Accepter et lancer', completLancer: 'Lancer le diagnostic complet',
-67    completEnCours: 'Une IA examine votre plante…', completNote: 'Avis donné par une IA en ligne. Elle peut se tromper.',
-68    pasUnePlante: 'Aucune plante reconnue sur cette photo.', pasUnePlanteAide: 'Photographiez la plante de près, en plein jour.',
-69    certitude: 'Certitude', gravite: 'Gravité', niveau_faible: 'faible', niveau_moyenne: 'moyenne', niveau_elevee: 'élevée',
-70    prevention: 'Prévention', autres_possibilites: 'Autres possibilités',
+74    // Diagnostic complet
+75    complet: 'Diagnostic complet', completAide: 'Une IA en ligne reconnaît toutes les plantes et explique le problème, les causes et quoi faire.',
+76    completVerifier: 'Votre plante n’est pas celle indiquée, ou vous voulez plus de détails ? Une IA en ligne examine la photo.',
+77    completAccord: 'La photo est envoyée à Google (Gemini), qui peut l’utiliser pour améliorer ses services. Votre nom et votre position ne sont pas envoyés.',
+78    completDemander: 'Accepter et lancer', completLancer: 'Lancer le diagnostic complet',
+79    completEnCours: 'Une IA examine votre plante…', completNote: 'Avis donné par une IA en ligne. Elle peut se tromper.',
+80    pasUnePlante: 'Aucune plante reconnue sur cette photo.', pasUnePlanteAide: 'Photographiez la plante de près, en plein jour.',
+81    certitude: 'Certitude', gravite: 'Gravité', niveau_faible: 'faible', niveau_moyenne: 'moyenne', niveau_elevee: 'élevée',
+82    prevention: 'Prévention', autres_possibilites: 'Autres possibilités',
 ```
 
 Diagnostic complet par Gemini, avec la demande d'accord.
 
 ```javascript
-71    // Fiche
-72    symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
-73    modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',
+83    // Suivi après le diagnostic
+84    planTitre: 'Votre plan d’action', planAide: 'Cochez une étape pour commencer le suivi de cette plante.',
+85    controlePrevu: 'Contrôle prévu le {date}', controleMaintenant: 'C’est le moment de vérifier cette plante.',
+86    controler: 'Reprendre une photo', pasMieux: 'Pas mieux : revoir dans 7 jours', marquerGuerie: 'La plante va mieux', partager: 'Partager les conseils',
+87    planGuerie: 'Bravo, cette plante va mieux ! Continuez à la surveiller.',
+88    plantesASuivre: 'Plantes à suivre', etapesFaites: '{faites} étape(s) sur {total}',
+```
+
+Plan d'action et contrôle de la plante.
+
+```javascript
+89    // Fiche
+90    symptomes: 'Symptômes', causes: 'Causes', traitements: 'Que faire',
+91    modifier: 'Modifier', uneParLigne: 'Une phrase par ligne', horsLigne: 'Version enregistrée sur le téléphone',
 ```
 
 Fiches.
 
 ```javascript
-74    // Historique
-75    rechercher: 'Rechercher une maladie ou une culture', tous: 'Tous', filtreMalade: 'Malades',
-76    filtreSaine: 'Saines', filtreIncertain: 'Incertains', aucunResultat: 'Aucun résultat.',
-77    historiqueLocal: 'Hors ligne : voici l’historique enregistré.',
+92    // Historique
+93    rechercher: 'Rechercher une maladie ou une culture', tous: 'Tous', filtreMalade: 'Malades',
+94    filtreSaine: 'Saines', filtreIncertain: 'Incertains', aucunResultat: 'Aucun résultat.',
+95    historiqueLocal: 'Hors ligne : voici l’historique enregistré.',
 ```
 
 Historique.
 
 ```javascript
-78    // Carte et foyers
-79    statut_en_attente: 'Non confirmé', statut_confirme: 'Confirmé', statut_rejete: 'Rejeté',
-80    toutesMaladies: 'Toutes les maladies', aucunFoyer: 'Aucun foyer actif dans un rayon de {rayon} km.',
-81    nombreFoyers: '{nombre} foyer(s) dans un rayon de {rayon} km', maPosition: 'Ma position',
-82    autourDeVous: 'Foyers autour de vous',
-83    chercherIci: 'Chercher ici', aDistance: 'À {distance}', votreSignalement: 'Votre signalement',
-84    confirmer: 'Confirmer le foyer', rejeter: 'Rejeter', carteHorsLigne: 'La carte a besoin d’Internet.',
+ 96    // Carte et foyers
+ 97    statut_en_attente: 'Non confirmé', statut_confirme: 'Confirmé', statut_rejete: 'Rejeté',
+ 98    toutesMaladies: 'Toutes les maladies', aucunFoyer: 'Aucun foyer actif dans un rayon de {rayon} km.',
+ 99    nombreFoyers: '{nombre} foyer(s) dans un rayon de {rayon} km', maPosition: 'Ma position',
+100    autourDeVous: 'Foyers autour de vous',
+101    chercherIci: 'Chercher ici', aDistance: 'À {distance}', votreSignalement: 'Votre signalement',
+102    confirmer: 'Confirmer le foyer', rejeter: 'Rejeter', carteHorsLigne: 'La carte a besoin d’Internet.',
 ```
 
 Carte et foyers.
 
 ```javascript
-85    // Signalement
-86    positionFoyer: 'Position du foyer', positionFoyerAide: 'Touchez la carte pour corriger la position.',
-87    commentaire: 'Commentaire (facultatif)', envoyerSignalement: 'Envoyer le signalement',
-88    signalementAnonyme: 'Les voisins voient la position et le commentaire, jamais votre nom.',
-89    signalementEnvoye: 'Signalement envoyé. Les agriculteurs proches seront prévenus.',
-90    signalementAttente: 'Pas de connexion : le signalement partira automatiquement.',
-91    positionManquante: 'Indiquez la position du foyer.',
+103    risque_faible: 'Risque faible', risque_moyen: 'Vigilance', risque_eleve: 'Risque élevé',
+104    conseil_faible: 'Rien d’inquiétant n’est signalé ici. Un foyer peut exister sans être signalé : surveillez vos plants.',
+105    conseil_moyen: 'Des foyers sont signalés dans cette zone. Contrôlez vos plants cette semaine.',
+106    conseil_eleve: 'Un foyer est confirmé à moins de 10 km. Contrôlez vos plants aujourd’hui.',
+107    foyersConfirmes: 'confirmé(s)', foyersAVerifier: 'à vérifier', plusProche: 'le plus proche',
+108    maladieDominante: 'Maladie la plus signalée : {maladie} ({total})',
+109    controlerPlants: 'Contrôler mes plants', reduire: 'Réduire', voirDetails: 'Voir les détails', aSurveiller: 'À surveiller chez vous', gestesUtiles: 'Les bons gestes',
+```
+
+Situation de la zone sur la carte.
+
+```javascript
+110    // Signalement
+111    positionFoyer: 'Position du foyer', positionFoyerAide: 'Touchez la carte pour corriger la position.',
+112    commentaire: 'Commentaire (facultatif)', envoyerSignalement: 'Envoyer le signalement',
+113    signalementAnonyme: 'Les voisins voient la position et le commentaire, jamais votre nom.',
+114    signalementEnvoye: 'Signalement envoyé. Les agriculteurs proches seront prévenus.',
+115    signalementAttente: 'Pas de connexion : le signalement partira automatiquement.',
+116    positionManquante: 'Indiquez la position du foyer.',
 ```
 
 Signalement.
 
 ```javascript
-92    // Alertes
-93    alerteTitre: '{maladie} à {distance}', alerteRejetee: 'Ce signalement a été rejeté par un technicien.',
-94    alerteNonConfirmee: 'Ce foyer n’a pas encore été vérifié par un technicien.',
-95    alerteConfirmee: 'Un technicien a confirmé ce foyer.',
+117    // Alertes
+118    alerteTitre: '{maladie} à {distance}', alerteRejetee: 'Ce signalement a été rejeté par un technicien.',
+119    alerteNonConfirmee: 'Ce foyer n’a pas encore été vérifié par un technicien.',
+120    alerteConfirmee: 'Un technicien a confirmé ce foyer.',
 ```
 
 Alertes.
 
 ```javascript
- 96    // Profil
- 97    role_agriculteur: 'Agriculteur', role_technicien: 'Technicien agricole',
- 98    role_administrateur: 'Administrateur', langue: 'Langue', deconnexion: 'Se déconnecter',
- 99    zoneDefinie: 'Vous êtes alerté dans un rayon de 10 km.', zoneAbsente: 'Aucune zone choisie.',
-100    consentement: 'J’accepte que ma zone soit utilisée pour m’envoyer des alertes.',
-101    consentementAide: 'Si vous refusez, votre position est effacée et vous ne recevez pas d’alerte.',
-102    zoneAide: 'Touchez la carte au centre de vos parcelles.', zoneManquante: 'Touchez la carte pour choisir votre zone.',
-103    supprimerCompte: 'Supprimer mon compte',
-104    supprimerAide: 'Vos diagnostics, photos et alertes seront effacés. Vos signalements resteront, sans votre nom. Entrez votre mot de passe pour confirmer.',
+121    // Profil
+122    role_agriculteur: 'Agriculteur', role_technicien: 'Technicien agricole',
+123    role_administrateur: 'Administrateur', langue: 'Langue', deconnexion: 'Se déconnecter',
+124    zoneDefinie: 'Vous êtes alerté dans un rayon de 10 km.', zoneAbsente: 'Aucune zone choisie.',
+125    consentement: 'J’accepte que ma zone soit utilisée pour m’envoyer des alertes.',
+126    consentementAide: 'Si vous refusez, votre position est effacée et vous ne recevez pas d’alerte.',
+127    zoneAide: 'Touchez la carte au centre de vos parcelles.', zoneManquante: 'Touchez la carte pour choisir votre zone.',
+128    supprimerCompte: 'Supprimer mon compte',
+129    supprimerAide: 'Vos diagnostics, photos et alertes seront effacés. Vos signalements resteront, sans votre nom. Entrez votre mot de passe pour confirmer.',
 ```
 
 Profil, consentement et suppression du compte.
 
 ```javascript
-105    // Administration
-106    utilisateurs: 'Utilisateurs', diagnostics: 'Diagnostics', foyers: 'Foyers',
-107    maladiesFrequentes: 'Maladies les plus détectées', foyersSemaine: 'Foyers par semaine',
-108    confianceModele: 'Confiance moyenne par version du modèle', aucuneDonnee: 'Aucune donnée.',
-109    semaineDu: 'Semaine du {date}', rechercherCompte: 'Rechercher un email',
+130    // Administration
+131    utilisateurs: 'Utilisateurs', diagnostics: 'Diagnostics', foyers: 'Foyers',
+132    maladiesFrequentes: 'Maladies les plus détectées', foyersSemaine: 'Foyers par semaine',
+133    confianceModele: 'Confiance moyenne par version du modèle', aucuneDonnee: 'Aucune donnée.',
+134    semaineDu: 'Semaine du {date}', rechercherCompte: 'Rechercher un email',
 ```
 
 Administration et statistiques.
 
 ```javascript
-110    // Erreurs, par code
-111    erreur_reseau: 'Pas de connexion au serveur. Vérifiez Internet.',
-112    erreur_indisponible: 'Le service est momentanément indisponible. Réessayez dans un instant.',
-113    erreur_identifiants_invalides: 'Email ou mot de passe incorrect.',
-114    erreur_trop_de_tentatives: 'Trop de tentatives. Réessayez dans 15 minutes.',
-115    erreur_validation: 'Vérifiez les informations saisies.',
-116    erreur_mot_de_passe_incorrect: 'Mot de passe incorrect.',
-117    erreur_position_refusee: 'La position est refusée. Vous pouvez l’autoriser dans les réglages.',
-118    erreur_position_introuvable: 'Position introuvable. Activez la localisation ou touchez la carte.',
-119    erreur_plante_non_malade: 'Seule une plante malade peut être signalée.',
-120    erreur_complet_quota: 'Limite de diagnostics complets atteinte. Réessayez plus tard.',
-121    erreur_complet_echec: 'L’IA en ligne n’a pas répondu. Réessayez dans un instant.',
-122    erreur_complet_inactif: 'Le diagnostic complet n’est pas activé sur ce serveur.',
-123    erreur_photo: 'Cette photo n’a pas pu être préparée. Essayez-en une autre.',
-124    erreur_inconnue: 'Une erreur est survenue. Réessayez.',
-125  };
+135    // Erreurs, par code
+136    erreur_reseau: 'Pas de connexion au serveur. Vérifiez Internet.',
+137    erreur_indisponible: 'Le service est momentanément indisponible. Réessayez dans un instant.',
+138    erreur_identifiants_invalides: 'Email ou mot de passe incorrect.',
+139    erreur_trop_de_tentatives: 'Trop de tentatives. Réessayez dans 15 minutes.',
+140    erreur_validation: 'Vérifiez les informations saisies.',
+141    erreur_mot_de_passe_incorrect: 'Mot de passe incorrect.',
+142    erreur_position_refusee: 'La position est refusée. Vous pouvez l’autoriser dans les réglages.',
+143    erreur_position_introuvable: 'Position introuvable. Activez la localisation ou touchez la carte.',
+144    erreur_voix_absente: 'Ce téléphone n’a pas de voix dans cette langue. Ajoutez-la dans ses réglages.',
+145    erreur_plante_non_malade: 'Seule une plante malade peut être signalée.',
+146    erreur_complet_quota: 'Limite de diagnostics complets atteinte. Réessayez plus tard.',
+147    erreur_complet_echec: 'L’IA en ligne n’a pas répondu. Réessayez dans un instant.',
+148    erreur_complet_inactif: 'Le diagnostic complet n’est pas activé sur ce serveur.',
+149    erreur_photo: 'Cette photo n’a pas pu être préparée. Essayez-en une autre.',
+150    erreur_inconnue: 'Une erreur est survenue. Réessayez.',
+151  };
 ```
 
 Une phrase claire par code d'erreur du serveur.
@@ -1024,80 +1076,104 @@ Une phrase claire par code d'erreur du serveur.
  32    aucunDiagnosticAide: 'صوّر ورقة للبدء.', aucuneAlerte: 'لا توجد تنبيهات.',
  33    activerZone: 'اختر منطقتك لتتوصل بتنبيهات البؤر القريبة.',
  34    choisirZone: 'اختيار منطقتي', nonLue: 'جديد',
- 35    cameraNecessaire: 'الكاميرا ضرورية لتصوير النبتة.',
- 36    autoriserCamera: 'السماح بالكاميرا', galerie: 'اختيار من المعرض',
- 37    prendrePhoto: 'التقاط الصورة', cadrer: 'صوّر ورقة واحدة عن قرب وفي ضوء جيد.',
- 38    analyser: 'تحليل', reprendre: 'إعادة', analyseEnCours: 'جارٍ تحليل الصورة…',
- 39    allumerFlash: 'تشغيل المصباح', eteindreFlash: 'إطفاء المصباح', apercu: 'صورتك',
- 40    apercuAide: 'يجب أن تكون الورقة واضحة وظاهرة جيدا.',
- 41    malade: 'النبتة مريضة', saine: 'لم يتم اكتشاف أي مرض', incertain: 'نتيجة غير مؤكدة',
- 42    en_attente_envoi: 'في انتظار الإرسال', refuse: 'الصورة مرفوضة',
- 43    avisProvisoire: 'رأي مؤقت من الهاتف. سيتحقق منه الخادم عند عودة الاتصال.',
- 44    confianceCourt: 'الثقة',
- 45    confiance: 'درجة الثقة: {valeur} %',
- 46    simulation: 'نتيجة تجريبية: نموذج الذكاء الاصطناعي غير مثبت بعد. لا تعتمد عليها.',
- 47    incertainAide: 'أعد التصوير: ورقة واحدة، صورة واضحة، عن قرب، في ضوء النهار.',
- 48    attenteAide: 'تم حفظ الصورة وسيتم تحليلها عند عودة الاتصال.',
- 49    refuseAide: 'لم يتمكن الخادم من قراءة الصورة. التقط صورة أخرى.',
- 50    saineAide: 'راقب نباتاتك وأعد التصوير إذا ظهرت بقع.',
- 51    envoyerMaintenant: 'إرسال الآن', voirFiche: 'عرض البطاقة والنصائح',
- 52    signalerFoyer: 'التبليغ عن هذه البؤرة', autrePhoto: 'التقاط صورة أخرى',
- 53    introuvable: 'هذا العنصر لم يعد متاحا.',
- 54    symptomes: 'الأعراض', causes: 'الأسباب', traitements: 'ما العمل',
- 55    modifier: 'تعديل', uneParLigne: 'جملة في كل سطر', horsLigne: 'نسخة محفوظة في الهاتف',
- 56    rechercher: 'ابحث عن مرض أو زراعة', tous: 'الكل', filtreMalade: 'مريضة',
- 57    filtreSaine: 'سليمة', filtreIncertain: 'غير مؤكدة', aucunResultat: 'لا توجد نتائج.',
- 58    historiqueLocal: 'بدون اتصال: هذا هو السجل المحفوظ.',
- 59    statut_en_attente: 'غير مؤكدة', statut_confirme: 'مؤكدة', statut_rejete: 'مرفوضة',
- 60    toutesMaladies: 'كل الأمراض', aucunFoyer: 'لا توجد بؤر نشطة في دائرة {rayon} كلم.',
- 61    nombreFoyers: '{nombre} بؤرة في دائرة {rayon} كلم', maPosition: 'موقعي',
- 62    autourDeVous: 'البؤر من حولك',
- 63    chercherIci: 'البحث هنا', aDistance: 'على بعد {distance}', votreSignalement: 'تبليغك',
- 64    confirmer: 'تأكيد البؤرة', rejeter: 'رفض', carteHorsLigne: 'الخريطة تحتاج إلى الإنترنت.',
- 65    positionFoyer: 'موقع البؤرة', positionFoyerAide: 'المس الخريطة لتصحيح الموقع.',
- 66    commentaire: 'تعليق (اختياري)', envoyerSignalement: 'إرسال التبليغ',
- 67    signalementAnonyme: 'يرى الجيران الموقع والتعليق فقط، ولا يرون اسمك أبدا.',
- 68    signalementEnvoye: 'تم إرسال التبليغ. سيتم تنبيه الفلاحين القريبين.',
- 69    signalementAttente: 'لا يوجد اتصال: سيُرسل التبليغ تلقائيا لاحقا.',
- 70    positionManquante: 'حدد موقع البؤرة.',
- 71    alerteTitre: '{maladie} على بعد {distance}', alerteRejetee: 'رفض تقني هذا التبليغ.',
- 72    alerteNonConfirmee: 'لم يتحقق أي تقني من هذه البؤرة بعد.',
- 73    alerteConfirmee: 'أكد تقني هذه البؤرة.',
- 74    role_agriculteur: 'فلاح', role_technicien: 'تقني فلاحي', role_administrateur: 'مدير',
- 75    langue: 'اللغة', deconnexion: 'تسجيل الخروج',
- 76    zoneDefinie: 'تتوصل بالتنبيهات في دائرة 10 كلم.', zoneAbsente: 'لم يتم اختيار أي منطقة.',
- 77    consentement: 'أوافق على استعمال منطقتي لإرسال التنبيهات إلي.',
- 78    consentementAide: 'إذا رفضت، يُمسح موقعك ولن تتوصل بأي تنبيه.',
- 79    zoneAide: 'المس الخريطة في وسط أراضيك.', zoneManquante: 'المس الخريطة لاختيار منطقتك.',
- 80    supprimerCompte: 'حذف حسابي',
- 81    supprimerAide: 'ستُمسح فحوصاتك وصورك وتنبيهاتك. ستبقى تبليغاتك بدون اسمك. أدخل كلمة المرور للتأكيد.',
- 82    utilisateurs: 'المستخدمون', diagnostics: 'الفحوصات', foyers: 'البؤر',
- 83    maladiesFrequentes: 'الأمراض الأكثر اكتشافا', foyersSemaine: 'البؤر حسب الأسبوع',
- 84    confianceModele: 'متوسط الثقة حسب نسخة النموذج', aucuneDonnee: 'لا توجد بيانات.',
- 85    semaineDu: 'أسبوع {date}', rechercherCompte: 'ابحث عن بريد إلكتروني',
- 86    erreur_reseau: 'لا يوجد اتصال بالخادم. تحقق من الإنترنت.',
- 87    erreur_indisponible: 'الخدمة غير متاحة مؤقتا. أعد المحاولة بعد قليل.',
- 88    erreur_identifiants_invalides: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
- 89    erreur_trop_de_tentatives: 'محاولات كثيرة. أعد المحاولة بعد 15 دقيقة.',
- 90    erreur_validation: 'تحقق من المعلومات المدخلة.',
- 91    erreur_mot_de_passe_incorrect: 'كلمة المرور غير صحيحة.',
- 92    erreur_position_refusee: 'تم رفض الوصول إلى الموقع. يمكنك السماح به من الإعدادات.',
- 93    erreur_position_introuvable: 'تعذر تحديد الموقع. فعّل تحديد الموقع أو المس الخريطة.',
- 94    erreur_plante_non_malade: 'يمكن التبليغ عن نبتة مريضة فقط.',
- 95    complet: 'التشخيص الكامل', completAide: 'ذكاء اصطناعي على الإنترنت يتعرف على كل النباتات ويشرح المشكلة وأسبابها وما يجب فعله.',
- 96    completVerifier: 'هل نبتتك ليست هي المذكورة، أو تريد تفاصيل أكثر؟ يفحص ذكاء اصطناعي على الإنترنت الصورة.',
- 97    completAccord: 'تُرسل الصورة إلى Google (Gemini) التي قد تستعملها لتحسين خدماتها. لا يُرسل اسمك ولا موقعك.',
- 98    completDemander: 'أوافق وابدأ', completLancer: 'بدء التشخيص الكامل',
- 99    completEnCours: 'الذكاء الاصطناعي يفحص نبتتك…', completNote: 'رأي من ذكاء اصطناعي على الإنترنت، وقد يخطئ.',
-100    pasUnePlante: 'لم يتم التعرف على أي نبتة في هذه الصورة.', pasUnePlanteAide: 'صوّر النبتة عن قرب وفي ضوء النهار.',
-101    certitude: 'درجة التأكد', gravite: 'الخطورة', niveau_faible: 'ضعيفة', niveau_moyenne: 'متوسطة', niveau_elevee: 'عالية',
-102    prevention: 'الوقاية', autres_possibilites: 'احتمالات أخرى',
-103    erreur_complet_quota: 'بلغت الحد الأقصى للتشخيص الكامل. حاول لاحقا.',
-104    erreur_complet_echec: 'لم يُجب الذكاء الاصطناعي. حاول بعد لحظات.',
-105    erreur_complet_inactif: 'التشخيص الكامل غير مفعل على هذا الخادم.',
-106    erreur_photo: 'تعذر تجهيز هذه الصورة. جرّب صورة أخرى.',
-107    erreur_inconnue: 'حدث خطأ. أعد المحاولة.',
-108  };
+ 35    meteoTitre: 'اللفحة: خطر الطقس', meteoActiver: 'أوافق وفعّل',
+ 36    meteoAccord: 'يمكن للتطبيق تنبيهك عندما يساعد الطقس على انتشار اللفحة. تُرسل منطقتك بدقة تقريبية (حوالي 10 كلم) إلى خدمة الطقس Open-Meteo.',
+ 37    meteo_faible: 'الطقس المتوقع لا يساعد على انتشار اللفحة.',
+ 38    meteo_moyen: 'يُتوقع يوم رطب. قم بتهوية الزراعات وتجنب تبليل الأوراق.',
+ 39    meteo_eleve: 'يومان متتاليان رطبان ومعتدلان: طقس مثالي للفحة. افحص الطماطم والبطاطس كل يوم.',
+ 40    meteoPluie: 'مطر {mm} مم', meteoHumide: '{heures} س رطبة',
+ 41    meteoNote: 'تقدير حسب معايير هاتون. البيانات: Open-Meteo.',
+ 42    meteoErreur: 'الطقس غير متاح حاليا.',
+ 43    aujourdhui: 'اليوم', demain: 'غدا', apresDemain: 'بعد غد',
+ 44    cameraNecessaire: 'الكاميرا ضرورية لتصوير النبتة.',
+ 45    autoriserCamera: 'السماح بالكاميرا', galerie: 'اختيار من المعرض',
+ 46    prendrePhoto: 'التقاط الصورة', cadrer: 'صوّر ورقة واحدة عن قرب وفي ضوء جيد.',
+ 47    analyser: 'تحليل', reprendre: 'إعادة', analyseEnCours: 'جارٍ تحليل الصورة…',
+ 48    allumerFlash: 'تشغيل المصباح', eteindreFlash: 'إطفاء المصباح', apercu: 'صورتك',
+ 49    apercuAide: 'يجب أن تكون الورقة واضحة وظاهرة جيدا.',
+ 50    malade: 'النبتة مريضة', saine: 'لم يتم اكتشاف أي مرض', incertain: 'نتيجة غير مؤكدة',
+ 51    en_attente_envoi: 'في انتظار الإرسال', refuse: 'الصورة مرفوضة',
+ 52    avisProvisoire: 'رأي مؤقت من الهاتف. سيتحقق منه الخادم عند عودة الاتصال.',
+ 53    confianceCourt: 'الثقة',
+ 54    confiance: 'درجة الثقة: {valeur} %',
+ 55    simulation: 'نتيجة تجريبية: نموذج الذكاء الاصطناعي غير مثبت بعد. لا تعتمد عليها.',
+ 56    incertainAide: 'أعد التصوير: ورقة واحدة، صورة واضحة، عن قرب، في ضوء النهار.',
+ 57    possiblesTitre: 'أمراض للمقارنة', possiblesAide: 'هذه الأمراض متشابهة. افتح البطاقات وقارن الأعراض مع نبتتك.',
+ 58    attenteAide: 'تم حفظ الصورة وسيتم تحليلها عند عودة الاتصال.',
+ 59    refuseAide: 'لم يتمكن الخادم من قراءة الصورة. التقط صورة أخرى.',
+ 60    saineAide: 'راقب نباتاتك وأعد التصوير إذا ظهرت بقع.',
+ 61    envoyerMaintenant: 'إرسال الآن', voirFiche: 'عرض البطاقة والنصائح',
+ 62    ecouter: 'الاستماع إلى النصائح', arreterLecture: 'إيقاف القراءة',
+ 63    signalerFoyer: 'التبليغ عن هذه البؤرة', autrePhoto: 'التقاط صورة أخرى',
+ 64    introuvable: 'هذا العنصر لم يعد متاحا.',
+ 65    planTitre: 'خطة العمل', planAide: 'ضع علامة على خطوة لبدء متابعة هذه النبتة.',
+ 66    controlePrevu: 'المراقبة يوم {date}', controleMaintenant: 'حان وقت فحص هذه النبتة.',
+ 67    controler: 'التقاط صورة جديدة', pasMieux: 'لم تتحسن: فحص بعد 7 أيام', marquerGuerie: 'النبتة تتحسن', partager: 'مشاركة النصائح',
+ 68    planGuerie: 'أحسنت، هذه النبتة تتحسن! واصل مراقبتها.',
+ 69    plantesASuivre: 'نباتات للمتابعة', etapesFaites: '{faites} من {total} خطوات',
+ 70    symptomes: 'الأعراض', causes: 'الأسباب', traitements: 'ما العمل',
+ 71    modifier: 'تعديل', uneParLigne: 'جملة في كل سطر', horsLigne: 'نسخة محفوظة في الهاتف',
+ 72    rechercher: 'ابحث عن مرض أو زراعة', tous: 'الكل', filtreMalade: 'مريضة',
+ 73    filtreSaine: 'سليمة', filtreIncertain: 'غير مؤكدة', aucunResultat: 'لا توجد نتائج.',
+ 74    historiqueLocal: 'بدون اتصال: هذا هو السجل المحفوظ.',
+ 75    statut_en_attente: 'غير مؤكدة', statut_confirme: 'مؤكدة', statut_rejete: 'مرفوضة',
+ 76    toutesMaladies: 'كل الأمراض', aucunFoyer: 'لا توجد بؤر نشطة في دائرة {rayon} كلم.',
+ 77    nombreFoyers: '{nombre} بؤرة في دائرة {rayon} كلم', maPosition: 'موقعي',
+ 78    autourDeVous: 'البؤر من حولك',
+ 79    chercherIci: 'البحث هنا', aDistance: 'على بعد {distance}', votreSignalement: 'تبليغك',
+ 80    confirmer: 'تأكيد البؤرة', rejeter: 'رفض', carteHorsLigne: 'الخريطة تحتاج إلى الإنترنت.',
+ 81    risque_faible: 'خطر ضعيف', risque_moyen: 'يقظة', risque_eleve: 'خطر مرتفع',
+ 82    conseil_faible: 'لا يوجد ما يقلق هنا. قد توجد بؤرة لم يُبلَّغ عنها: راقب نباتاتك.',
+ 83    conseil_moyen: 'تم التبليغ عن بؤر في هذه المنطقة. افحص نباتاتك هذا الأسبوع.',
+ 84    conseil_eleve: 'توجد بؤرة مؤكدة على بعد أقل من 10 كلم. افحص نباتاتك اليوم.',
+ 85    foyersConfirmes: 'مؤكدة', foyersAVerifier: 'للتحقق', plusProche: 'الأقرب',
+ 86    maladieDominante: 'المرض الأكثر تبليغا: {maladie} ({total})',
+ 87    controlerPlants: 'فحص نباتاتي', reduire: 'تصغير', voirDetails: 'عرض التفاصيل', aSurveiller: 'ما يجب مراقبته عندك', gestesUtiles: 'التصرفات الصحيحة',
+ 88    positionFoyer: 'موقع البؤرة', positionFoyerAide: 'المس الخريطة لتصحيح الموقع.',
+ 89    commentaire: 'تعليق (اختياري)', envoyerSignalement: 'إرسال التبليغ',
+ 90    signalementAnonyme: 'يرى الجيران الموقع والتعليق فقط، ولا يرون اسمك أبدا.',
+ 91    signalementEnvoye: 'تم إرسال التبليغ. سيتم تنبيه الفلاحين القريبين.',
+ 92    signalementAttente: 'لا يوجد اتصال: سيُرسل التبليغ تلقائيا لاحقا.',
+ 93    positionManquante: 'حدد موقع البؤرة.',
+ 94    alerteTitre: '{maladie} على بعد {distance}', alerteRejetee: 'رفض تقني هذا التبليغ.',
+ 95    alerteNonConfirmee: 'لم يتحقق أي تقني من هذه البؤرة بعد.',
+ 96    alerteConfirmee: 'أكد تقني هذه البؤرة.',
+ 97    role_agriculteur: 'فلاح', role_technicien: 'تقني فلاحي', role_administrateur: 'مدير',
+ 98    langue: 'اللغة', deconnexion: 'تسجيل الخروج',
+ 99    zoneDefinie: 'تتوصل بالتنبيهات في دائرة 10 كلم.', zoneAbsente: 'لم يتم اختيار أي منطقة.',
+100    consentement: 'أوافق على استعمال منطقتي لإرسال التنبيهات إلي.',
+101    consentementAide: 'إذا رفضت، يُمسح موقعك ولن تتوصل بأي تنبيه.',
+102    zoneAide: 'المس الخريطة في وسط أراضيك.', zoneManquante: 'المس الخريطة لاختيار منطقتك.',
+103    supprimerCompte: 'حذف حسابي',
+104    supprimerAide: 'ستُمسح فحوصاتك وصورك وتنبيهاتك. ستبقى تبليغاتك بدون اسمك. أدخل كلمة المرور للتأكيد.',
+105    utilisateurs: 'المستخدمون', diagnostics: 'الفحوصات', foyers: 'البؤر',
+106    maladiesFrequentes: 'الأمراض الأكثر اكتشافا', foyersSemaine: 'البؤر حسب الأسبوع',
+107    confianceModele: 'متوسط الثقة حسب نسخة النموذج', aucuneDonnee: 'لا توجد بيانات.',
+108    semaineDu: 'أسبوع {date}', rechercherCompte: 'ابحث عن بريد إلكتروني',
+109    erreur_reseau: 'لا يوجد اتصال بالخادم. تحقق من الإنترنت.',
+110    erreur_indisponible: 'الخدمة غير متاحة مؤقتا. أعد المحاولة بعد قليل.',
+111    erreur_identifiants_invalides: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+112    erreur_trop_de_tentatives: 'محاولات كثيرة. أعد المحاولة بعد 15 دقيقة.',
+113    erreur_validation: 'تحقق من المعلومات المدخلة.',
+114    erreur_mot_de_passe_incorrect: 'كلمة المرور غير صحيحة.',
+115    erreur_position_refusee: 'تم رفض الوصول إلى الموقع. يمكنك السماح به من الإعدادات.',
+116    erreur_position_introuvable: 'تعذر تحديد الموقع. فعّل تحديد الموقع أو المس الخريطة.',
+117    erreur_voix_absente: 'لا يتوفر هذا الهاتف على صوت بهذه اللغة. أضفه من إعداداته.',
+118    erreur_plante_non_malade: 'يمكن التبليغ عن نبتة مريضة فقط.',
+119    complet: 'التشخيص الكامل', completAide: 'ذكاء اصطناعي على الإنترنت يتعرف على كل النباتات ويشرح المشكلة وأسبابها وما يجب فعله.',
+120    completVerifier: 'هل نبتتك ليست هي المذكورة، أو تريد تفاصيل أكثر؟ يفحص ذكاء اصطناعي على الإنترنت الصورة.',
+121    completAccord: 'تُرسل الصورة إلى Google (Gemini) التي قد تستعملها لتحسين خدماتها. لا يُرسل اسمك ولا موقعك.',
+122    completDemander: 'أوافق وابدأ', completLancer: 'بدء التشخيص الكامل',
+123    completEnCours: 'الذكاء الاصطناعي يفحص نبتتك…', completNote: 'رأي من ذكاء اصطناعي على الإنترنت، وقد يخطئ.',
+124    pasUnePlante: 'لم يتم التعرف على أي نبتة في هذه الصورة.', pasUnePlanteAide: 'صوّر النبتة عن قرب وفي ضوء النهار.',
+125    certitude: 'درجة التأكد', gravite: 'الخطورة', niveau_faible: 'ضعيفة', niveau_moyenne: 'متوسطة', niveau_elevee: 'عالية',
+126    prevention: 'الوقاية', autres_possibilites: 'احتمالات أخرى',
+127    erreur_complet_quota: 'بلغت الحد الأقصى للتشخيص الكامل. حاول لاحقا.',
+128    erreur_complet_echec: 'لم يُجب الذكاء الاصطناعي. حاول بعد لحظات.',
+129    erreur_complet_inactif: 'التشخيص الكامل غير مفعل على هذا الخادم.',
+130    erreur_photo: 'تعذر تجهيز هذه الصورة. جرّب صورة أخرى.',
+131    erreur_inconnue: 'حدث خطأ. أعد المحاولة.',
+132  };
 ```
 
 Une clé et son texte arabe. Les mots entre accolades restent en lettres latines, car le code les remplace.

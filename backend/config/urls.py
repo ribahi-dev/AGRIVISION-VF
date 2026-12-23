@@ -1,6 +1,6 @@
 from django.urls import path
 
-from core.vues import alertes, compte, diagnostics, maladies, signalements, statistiques
+from core.vues import alertes, compte, diagnostics, maladies, meteo, signalements, statistiques
 
 urlpatterns = [
     path("api/health", statistiques.Sante.as_view()),
@@ -21,5 +21,6 @@ urlpatterns = [
     path("api/reports/<uuid:id>", signalements.DetailSignalement.as_view()),
     path("api/alerts", alertes.Alertes.as_view()),
     path("api/alerts/<str:id>", alertes.DetailAlerte.as_view()),
+    path("api/weather", meteo.Meteo.as_view()),
     path("api/stats", statistiques.Statistiques.as_view()),
 ]

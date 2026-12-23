@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { lireErreur } from '../api/client';
 import { lireFiche, modifierFiche } from '../api/routes';
 import { Bouton, Champ, Ecran, Erreur, Message, Squelette, Texte } from '../composants/base';
+import Ecouter from '../composants/Ecouter';
 import { Entree, Verre } from '../composants/Verre';
 import { useLangue, useT } from '../i18n';
 import { useNoms } from '../services/useNoms';
@@ -97,6 +98,9 @@ export default function Fiche({ route }) {
           </Verre>
         </Entree>
       )))}
+      {!textes && (
+        <Ecouter phrases={[fiche.nom, ...PARTIES.flatMap((p) => [t(p), ...fiche[p]])]} />
+      )}
       <Erreur erreur={erreur} />
       {administrateur && !horsLigne && (textes ? (
         <>

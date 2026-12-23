@@ -58,6 +58,7 @@ Chaque collection a un schéma `$jsonSchema` : MongoDB refuse un document incomp
 | `fiche:{id}:{langue}` | Texte JSON | 1 heure |
 | `jwt:revoque:{jti}` | Texte | Temps restant du jeton |
 | `login:{email}` | Compteur | 15 minutes |
+| `meteo:{latitude}:{longitude}` | Texte JSON | 1 heure |
 | `geo:utilisateurs`, `geo:foyers` | GEO | Copies, reconstruites chaque jour |
 | `foyers:dates` | Sorted set | Copie : sert à retirer les foyers de plus de 30 jours |
 | `canal:foyers` | Pub/Sub | Non conservé |
@@ -73,7 +74,7 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | Public | Compte et jetons |
 | `POST /auth/logout` | Connecté | Révoque les deux jetons |
 | `GET, PATCH, DELETE /me` | Connecté | Profil, zone d'alerte, suppression |
-| `GET, POST /scans` | Connecté | Ses diagnostics ; nouvelle analyse (image de 5 Mo au plus) |
+| `GET, POST /scans` | Connecté | Ses diagnostics ; nouvelle analyse (image de 5 Mo au plus). `possibles` : jusqu'à trois autres maladies à comparer |
 | `GET /scans/{id}`, `/scans/{id}/image` | Propriétaire | Détail et photo |
 | `POST /scans/{id}/complet` | Propriétaire | Diagnostic complet par l'IA en ligne ; corps `{"accord": true}` |
 | `GET /diseases`, `/diseases/{id}` | Connecté | Fiches |
@@ -81,6 +82,7 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | `GET, POST /reports` | Connecté | Foyers proches ; nouveau signalement |
 | `PATCH /reports/{id}` | Technicien | Confirmer ou rejeter |
 | `GET /alerts`, `PATCH /alerts/{id}` | Propriétaire | Alertes ; marquer comme lue |
+| `GET /weather` | Connecté | Météo de la zone sur 3 jours et risque de mildiou |
 | `GET /users`, `PATCH /users/{id}` | Administrateur | Comptes et rôles |
 | `GET /stats` | Administrateur | Statistiques |
 
@@ -95,9 +97,9 @@ Toutes les adresses commencent par `/api`. Sauf mention « public », il faut l'
 | Photo piégée | Contenu vérifié, taille limitée, image réenregistrée sans GPS |
 | Vie privée | Zone d'alerte avec consentement, auteur d'un foyer jamais envoyé, compte supprimable |
 | Photo envoyée à un tiers | Seulement après accord, vérifié par l'API ; image seule, sans nom ni position |
+| Position envoyée au service météo | Arrondie à 10 km par le serveur, sans nom ni identifiant |
 | Clé Gemini volée | Gardée sur le serveur, jamais dans l'APK ; 20 demandes par jour et par utilisateur |
 | Secrets publiés | `infra/.env` est ignoré par Git et créé avec des valeurs aléatoires |
-
 | Téléphone relié à un faux serveur | HTTP accepté seulement vers une adresse locale ; HTTPS obligatoire sur Internet |
 
 **Limite.** En développement, le téléphone parle au PC en HTTP, donc sans chiffrement. N'utilisez
@@ -160,9 +162,9 @@ Deux IA se complètent :
 | --- | --- | --- |
 | Plantes | Tomate, pomme de terre, poivron, olivier | Toutes |
 | Réseau | Pas nécessaire sur Android | Nécessaire |
-| Durée | Moins d'une seconde | 5 à 50 secondes |
+| Durée | Moins d'une seconde | Environ 6 secondes, 50 au plus |
 | Réponse | Une classe et une confiance | Plante, problème, causes, conseils, prévention |
-| Alertes aux voisins | Oui | Non : la maladie n'est pas dans notre liste |
+| Signaler un foyer | Oui | Oui, si la maladie a une de nos 14 fiches et que la certitude n'est pas faible |
 
 1. Notre modèle répond toujours en premier.
 2. S'il est incertain, l'application demande le diagnostic complet. L'utilisateur donne son accord une
@@ -170,17 +172,39 @@ Deux IA se complètent :
 3. L'API envoie la photo à Gemini avec un **format JSON imposé**, puis vérifie chaque champ.
 4. La réponse est gardée dans MongoDB : la même photo n'est pas renvoyée.
 
-Avec l'offre gratuite, un modèle est parfois saturé. `GEMINI_MODELES` donne donc une liste essayée dans
-l'ordre, et 20 secondes sont gardées pour le dernier. L'offre gratuite a des limites et permet à Google
+**Pourquoi trois modèles en même temps ?** Avec l'offre gratuite, un modèle est parfois saturé ou lent.
+`GEMINI_MODELES` donne donc une liste, du plus précis au plus rapide, et l'API les interroge tous
+ensemble. Les plus précis ont 6 secondes pour répondre (`EXPERT_PATIENCE`) ; ensuite, la meilleure
+réponse déjà arrivée est gardée. Avant ce changement, on attendait chaque modèle l'un après l'autre.
+Le prix à payer : une analyse compte une demande dans le quota de chaque modèle.
+
+L'offre gratuite a des limites et permet à Google
 d'utiliser les photos pour améliorer ses produits ; l'offre payante ne le permet pas.
 
-## 10. Fabrication de l'APK
+## 10. Risque de mildiou selon la météo (F17)
+
+`core/meteo.py` prévient avant que la maladie n'arrive.
+
+1. Le serveur demande à [Open-Meteo](https://open-meteo.com/) la température, l'humidité et la pluie
+   heure par heure, pour une position arrondie à 0,1 degré. Le service est gratuit et sans clé pour un
+   usage non commercial.
+2. Il applique les
+   [critères de Hutton](https://potatoes.ahdb.org.uk/development-and-implementation-of-a-new-national-warning-system-for-potato-late-blight-in-great-britain-hutton-criteria) :
+   un jour est favorable au mildiou s'il fait toujours au moins 10 °C et si l'humidité atteint 90 %
+   pendant 6 heures.
+3. Deux jours favorables de suite donnent un risque élevé, un seul jour un risque moyen.
+4. La réponse reste une heure dans Redis : des voisins partagent la même, et le service est peu sollicité.
+
+Si Open-Meteo ne répond pas, l'API renvoie `503 meteo_indisponible` et le reste de l'application marche.
+Ces critères ont été établis au Royaume-Uni pour la pomme de terre. Ils n'ont pas été vérifiés au Maroc.
+
+## 11. Fabrication de l'APK
 
 Le workflow `.github/workflows/android.yml` crée le projet Android, construit l'APK et joue les
 parcours de `mobile/e2e/` sur un émulateur relié au vrai serveur : avec réseau, en mode avion, puis au
 retour du réseau. Une étiquette `v…` publie l'APK. Voir [Mise en ligne](mise-en-ligne.md).
 
-## 11. Limites connues
+## 12. Limites connues
 
 - Pas de notification quand l'application est fermée.
 - Les fiches fr et ar doivent être relues par un agronome avant tout usage réel.

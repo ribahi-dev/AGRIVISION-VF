@@ -97,6 +97,8 @@ class Diagnostic(models.Model):
     modele = models.ForeignKey(ModeleIA, on_delete=models.PROTECT)
     chemin_image = models.CharField(max_length=200)
     confiance = models.FloatField()
+    # Autres maladies à comparer (numéro et nom), de la plus probable à la moins probable.
+    possibles = models.JSONField(default=list)
     latitude = models.FloatField(null=True)
     longitude = models.FloatField(null=True)
     date = models.DateTimeField()

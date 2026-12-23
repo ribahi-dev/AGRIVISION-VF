@@ -53,6 +53,9 @@ export const deciderFoyer = (id, statut) => http.patch(`/reports/${id}`, { statu
 export const listerAlertes = () => http.get('/alerts').then(contenu);
 export const marquerAlerte = (id) => http.patch(`/alerts/${id}`, { lue: true }).then(contenu);
 
+/** Prévisions de la zone et risque de mildiou, calculés par le serveur. */
+export const lireMeteo = (position) => http.get('/weather', { params: position }).then(contenu);
+
 export const lireStatistiques = () => http.get('/stats').then(contenu);
 export const listerComptes = (q) => http.get('/users', { params: { q } }).then(contenu);
 export const changerRole = (id, role) => http.patch(`/users/${id}`, { role }).then(contenu);

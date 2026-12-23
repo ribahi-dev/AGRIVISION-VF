@@ -9,8 +9,8 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
-| Serveur (`backend/core/tests/`) | 54 | Réussis | 87 % (objectif : 60 %) |
-| Application (`mobile/src/tests/`) | 41 | Réussis | 81 % des lignes |
+| Serveur (`backend/core/tests/`) | 62 | Réussis | 88 % (objectif : 60 %) |
+| Application (`mobile/src/tests/`) | 57 | Réussis | 83 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 
@@ -19,6 +19,7 @@ Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 | `test_compte.py` | Inscription, connexion, blocage, révocation, consentement, suppression |
 | `test_diagnostics.py` | Trois résultats, modèle installé ou absent, renvoi sans doublon, GPS effacé, fichiers refusés, cache |
 | `test_expert.py` | Diagnostic complet : accord, vie privée, modèle de secours, quota, effacement (Gemini est imité) |
+| `test_meteo.py` | Risque de mildiou, panne du service, cache, position arrondie (la météo est imitée) |
 | `test_foyers.py` | Alerte au voisin seulement, rattrapage, rejet, outbox, reconstruction de Redis |
 | `test_securite.py` | Droits de chaque compte dans PostgreSQL, MongoDB et Redis |
 | `client.test.js` | Renouvellement du jeton, erreurs réseau |
@@ -26,6 +27,8 @@ Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 | `services.test.js` | Règles du diagnostic sur le téléphone, adresse du serveur, contraste des couleurs |
 | `position.test.js` | GPS lent ou absent |
 | `parcours.test.js` | L'application entière : agriculteur, technicien, administrateur, arabe |
+| `suivi.test.js` | Plan d'action, date de contrôle, partage, situation de la zone sur la carte |
+| `meteo.test.js` | Accord avant l'envoi, risque affiché, service en panne |
 | `ecrans.test.js` | Écran de résultat, formulaires, textes arabes complets |
 
 ## 2. Pannes du profil `replication`
@@ -69,31 +72,44 @@ jointure et la fenêtre lisent toute la table : l'index ne change presque rien, 
 
 ## 4. Modèle d'IA
 
-Mesuré sur 3 805 photos dont aucune feuille n'a servi à l'apprentissage, avec un seuil de confiance de 0,85.
+Le groupe a essayé l'application avec des photos trouvées sur Google : elle répondait presque toujours
+« résultat incertain ». Le premier modèle n'avait appris que des photos de laboratoire. Nous l'avons donc
+réentraîné en ajoutant 1 298 vraies photos de la collection PlantDoc (jardins, champs, plusieurs feuilles).
 
-| Mesure | Résultat |
-| --- | --- |
-| Précision globale (objectif : 90 %) | 99,05 % |
-| Précision sur les 420 photos d'olivier | 98,33 % |
-| Réponses « incertain » | 7,5 % |
-| Bonnes réponses quand l'application répond | 99,94 % |
-| Plantes malades classées saines | 5 sur 3 213 (et l'application répond alors « incertain ») |
-| Feuilles d'autres plantes refusées (pomme, vigne, fraise, jamais vues) | 87,9 % |
-| Images sans plante refusées (160 : bruit, couleurs unies) | 100 % |
-| Calcul d'une réponse sur processeur | 8 ms |
+| Mesure sur 200 photos d'Internet jamais vues (tomate, pomme de terre, poivron) | Ancien modèle | Nouveau modèle |
+| --- | --- | --- |
+| Bonne réponse en première position | 25,5 % | 54 % |
+| L'application répond sans hésiter | 18 % des photos | 48 % des photos |
+| ... et cette réponse est juste | 43 % | 71 % |
+| La bonne maladie ou l'état sain est annoncé, ou la maladie est dans la liste « à comparer » | 8 % (la liste n'existait pas) | 69 % |
 
-L'API et le programme d'entraînement donnent la même réponse sur 300 photos comparées.
+Sur 285 photos d'Internet d'autres plantes, 7 reçoivent à tort le nom d'une de nos maladies (2,5 %).
+Aucune des 176 plantes malades n'est annoncée saine.
 
-Un premier modèle, sans classe « Autre » et avec un seuil de 0,60, était un peu plus précis (99,38 %),
-mais il répondait à 44 % des feuilles d'autres plantes. Nous avons préféré un modèle plus prudent.
+**Ce que cela veut dire.** Sur une vraie photo, notre modèle se trompe encore souvent : quand il répond,
+près de 3 réponses sur 10 sont fausses. C'est pourquoi l'application montre les autres maladies possibles,
+propose la vérification par Gemini et rappelle de consulter un technicien.
 
-Ajouter l'olivier a un prix : le modèle précédent, sans olivier, refusait 95,8 % des autres plantes. Nous
-avons donc relevé le seuil de 0,80 à 0,85 (84,5 % de refus à 0,80). Un réentraînement avec plus d'autres
-plantes n'a pas fait mieux (98,61 % de précision, 87,5 % de refus) et n'a pas été gardé. Pour les erreurs
-qui restent, l'application propose toujours de faire vérifier la plante par Gemini.
+Mesures sur 3 805 photos de laboratoire dont aucune feuille n'a servi à l'apprentissage :
 
-**Attention :** ces photos sont prises en laboratoire, comme celles de l'apprentissage. Au champ, la
-précision sera plus faible, et nous ne l'avons pas encore mesurée.
+| Mesure | Ancien (seuil 0,85) | Nouveau (seuil 0,75) |
+| --- | --- | --- |
+| Précision globale (objectif : 90 %) | 99,05 % | 98,71 % |
+| Précision sur les 420 photos d'olivier | 98,33 % | 97,38 % |
+| Réponses « incertain » | 7,5 % | 3,5 % |
+| Bonnes réponses quand l'application répond | 99,94 % | 99,59 % |
+| Plantes malades annoncées saines | 0 sur 3 213 | 4 sur 3 213 |
+| Autres plantes refusées (pomme, vigne, fraise, jamais vues) | 87,9 % | 84,1 % |
+| Calcul d'une réponse sur processeur | 8 ms | 3 à 8 ms |
+
+Le nouveau modèle est donc un peu moins bon en laboratoire et bien meilleur sur de vraies photos. C'est
+l'usage réel qui compte. Le seuil est choisi sur la partie **validation**, jamais sur le test : 99 % de
+bonnes réponses en laboratoire et 75 % sur les photos d'Internet. Nous avions d'abord exigé 85 % sur
+Internet. Aucun seuil n'y arrivait sans rendre l'application muette : elle ne répondait
+plus que sur 16 % des photos d'Internet. Nous avons donc baissé cette exigence.
+
+PlantDoc contient peu de photos par maladie, et certaines peuvent être mal étiquetées. Il faut encore
+essayer l'application avec 50 à 100 photos prises par le groupe.
 
 ### Diagnostic complet par Gemini
 
@@ -109,6 +125,10 @@ de secours `gemini-3.5-flash-lite`, car les plus précis étaient saturés.
 Les erreurs : un pêcher sain jugé malade, une maladie de la vigne confondue avec une autre, et des acariens
 de l'olivier non vus, avec une certitude « élevée ». C'est trop peu de photos pour donner une précision
 générale, mais cela montre pourquoi l'application affiche la certitude et les autres possibilités.
+
+**Durée.** Les modèles étaient essayés l'un après l'autre : un modèle saturé faisait attendre. Depuis le
+23/12/2026, ils sont interrogés en même temps. Sur nos essais de ce jour, la réponse arrive en 6 secondes
+environ, alors que les deux modèles les plus précis étaient saturés. Cela dépend de Google.
 
 Détail par maladie : [ml/modele/rapport.md](../ml/modele/rapport.md).
 

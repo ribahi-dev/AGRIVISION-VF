@@ -5,9 +5,10 @@ import { Share, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { formaterDate, useLangue, useT } from '../i18n';
-import { changerSuivi } from '../store/suivis';
+import { changerSuivi, prochainControle } from '../store/suivis';
 import { couleurs, espace, rayon, voile } from '../theme';
 import { Bouton, Message, Texte } from './base';
+import Ecouter from './Ecouter';
 import { Tactile, Verre } from './Verre';
 
 export default function PlanAction({ id, nom, etapes, onControler }) {
@@ -60,12 +61,17 @@ export default function PlanAction({ id, nom, etapes, onControler }) {
               : t('controlePrevu', { date: formaterDate(suivi.controle, langue) })}
           </Message>
           {aControler && (
-            <Bouton icone="scan" titre={t('controler')} onPress={onControler} />
+            <>
+              <Bouton icone="scan" titre={t('controler')} onPress={onControler} />
+              <Bouton variante="ligne" icone="calendar-outline" titre={t('pasMieux')}
+                onPress={() => changer({ controle: prochainControle(Date.now()) })} />
+            </>
           )}
           <Bouton variante="ligne" icone="happy-outline" titre={t('marquerGuerie')}
             onPress={() => changer({ guerie: true })} />
         </>
       )}
+      <Ecouter phrases={[nom, t('planTitre'), ...etapes]} />
       <Bouton variante="ligne" icone="share-social-outline" titre={t('partager')} onPress={partager} />
     </Verre>
   );
