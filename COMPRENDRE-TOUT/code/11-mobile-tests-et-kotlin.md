@@ -1559,21 +1559,23 @@ L'attente disparaît de l'historique.
 
 ```yaml
 10  - tapOn: { text: "Mildiou de la tomate.*", index: 0 }
-11  - extendedWaitUntil: { visible: "Voir la fiche et les conseils", timeout: 20000 }
-12  - assertNotVisible: "Avis provisoire.*"
-13  - takeScreenshot: 15-resultat-anime
-14  - tapOn: "Retour"
+11  - extendedWaitUntil: { visible: "Résultat", timeout: 20000 }
+12  - extendedWaitUntil: { visible: "Plante malade", timeout: 20000 }
+13  - assertNotVisible: "Avis provisoire.*"
+14  - takeScreenshot: 15-resultat-anime
+15  - scrollUntilVisible: { element: "Voir la fiche et les conseils" } # sous le plan d'action
+16  - tapOn: "Retour"
 ```
 
-Le résultat n'est plus provisoire.
+Le résultat n'est plus provisoire, et la fiche reste accessible sous le plan d'action.
 
 ```yaml
-15  - tapOn: "Profil"
-16  - scrollUntilVisible: { element: "العربية" }
-17  - tapOn: "العربية"
-18  - extendedWaitUntil: { visible: "آخر الفحوصات", timeout: 60000 }
-19  - waitForAnimationToEnd
-20  - takeScreenshot: 16-arabe
+17  - tapOn: "Profil"
+18  - scrollUntilVisible: { element: "العربية" }
+19  - tapOn: "العربية"
+20  - extendedWaitUntil: { visible: "آخر الفحوصات", timeout: 60000 }
+21  - waitForAnimationToEnd
+22  - takeScreenshot: 16-arabe
 ```
 
 Passe en arabe : l'application redémarre.
