@@ -1,0 +1,98 @@
+# Rapport de tests
+
+État au 22 décembre 2026. Les mesures viennent d'une seule machine Linux (4 cœurs) : elles changent
+d'une machine à l'autre, mais les écarts restent parlants.
+
+## 1. Tests automatiques
+
+Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/ci.yml`).
+
+| Partie | Tests | Résultat | Couverture |
+| --- | --- | --- | --- |
+| Serveur (`backend/core/tests/`) | 46 | Réussis | 86 % (objectif : 60 %) |
+| Application (`mobile/src/tests/`) | 25 | Réussis | Non mesurée |
+
+Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
+
+| Fichier | Ce qui est vérifié |
+| --- | --- |
+| `test_compte.py` | Inscription, connexion, blocage, révocation, consentement, suppression |
+| `test_diagnostics.py` | Trois résultats, modèle installé ou absent, renvoi sans doublon, GPS effacé, fichiers refusés, cache |
+| `test_foyers.py` | Alerte au voisin seulement, rattrapage, rejet, outbox, reconstruction de Redis |
+| `test_securite.py` | Droits de chaque compte dans PostgreSQL, MongoDB et Redis |
+| `client.test.js` | Renouvellement du jeton, erreurs réseau |
+| `store.test.js` | Session, historique, mode hors ligne, signalement différé |
+| `ecrans.test.js` | Écran de résultat, formulaires, textes arabes complets |
+
+## 2. Pannes du profil `replication`
+
+Commande : `python infra/demos/pannes.py mongo` (ou `redis`, `postgres`). L'API est appelée en
+continu pendant la panne.
+
+| Nœud arrêté | Retour à la normale | Appels en erreur | Ce qui se passe |
+| --- | --- | --- | --- |
+| Primaire MongoDB | 8,6 s | 0 (l'API attend l'élection) | Un secondaire est élu |
+| Maître Redis | 6,5 s | 4 | Les Sentinels choisissent un nouveau maître |
+| Primaire PostgreSQL | 0,6 s après la promotion | Erreurs 503 jusqu'à la promotion | Le réplica est promu à la main |
+
+Dans les trois cas, l'ancien nœud principal est revenu ensuite comme réplica.
+
+## 3. Index et cache
+
+Commande : `python infra/demos/mesures.py`, avec 10 000 diagnostics et 5 000 signalements fictifs.
+
+| Requête | Avec index | Sans index |
+| --- | --- | --- |
+| PostgreSQL : historique d'un utilisateur | 0,05 ms | 1,93 ms |
+| PostgreSQL : maladies par mois (jointure) | 4,28 ms | 4,71 ms |
+| PostgreSQL : confiance par version (fenêtre) | 3,44 ms | 3,49 ms |
+| MongoDB : foyers à moins de 10 km | 2,25 ms | 5,45 ms |
+| MongoDB : foyers par semaine | 1,81 ms | 3,04 ms |
+
+| Lecture d'une fiche | Durée |
+| --- | --- |
+| MongoDB | 0,58 ms |
+| Redis | 0,09 ms |
+
+**À retenir.** L'index aide beaucoup quand la requête lit peu de lignes, comme l'historique. La
+jointure et la fenêtre lisent toute la table : l'index ne change presque rien, et c'est normal.
+
+## 4. Modèle d'IA
+
+Mesuré sur 3 385 photos dont aucune feuille n'a servi à l'apprentissage.
+
+| Mesure | Résultat |
+| --- | --- |
+| Précision globale (objectif : 90 %) | 99,38 % |
+| Réponses « incertain » | 1,3 % |
+| Plantes malades classées saines | 1 sur 2 908 (et l'application répond alors « incertain ») |
+| Calcul d'une réponse sur processeur | 10 ms |
+
+L'API et le programme d'entraînement donnent la même réponse sur 300 photos comparées.
+
+**Attention :** ces photos sont prises en laboratoire, comme celles de l'apprentissage. Au champ, la
+précision sera plus faible, et nous ne l'avons pas encore mesurée.
+
+Détail par maladie : [ml/modele/rapport.md](../ml/modele/rapport.md).
+
+## 5. Essais à la main
+
+| Essai | État |
+| --- | --- |
+| Parcours agriculteur, technicien, administrateur et arabe, dans Chrome | Fait |
+| Worker arrêté pendant un signalement, puis relancé : alertes créées | Fait |
+| Fond de carte OpenStreetMap | **À faire** (bloqué par le réseau de la machine d'essai) |
+| Installation sur un téléphone Android, caméra, GPS, mode avion | **À faire** |
+| Photos réelles de feuilles (50 à 100) | **À faire** |
+
+### Fiche d'essai sur téléphone
+
+| Étape | Attendu | Résultat |
+| --- | --- | --- |
+| Refuser puis autoriser la caméra | Un message explique, puis la caméra s'ouvre | |
+| Photographier une feuille | Un résultat s'affiche | |
+| Même chose en mode avion | « En attente d'envoi », puis résultat au retour du réseau | |
+| Signaler le foyer avec un 1er compte | Message d'envoi | |
+| Ouvrir un 2e compte dont la zone est proche | Une alerte est présente | |
+| Passer en arabe | Textes et sens de lecture changent | |
+| Fermer et rouvrir l'application | L'utilisateur est toujours connecté | |

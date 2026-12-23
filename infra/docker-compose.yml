@@ -1,0 +1,308 @@
+# Deux profils, à ne pas lancer en même temps :
+#   simple      : 3 bases + API + worker, pour développer
+#   replication : 11 conteneurs de bases + API + worker, pour la démonstration
+#
+#   docker compose --profile simple up -d --build
+#   docker compose --profile replication up -d --build
+name: agrivision
+
+x-api: &api
+  build: ../backend
+  image: agrivision-api
+  restart: unless-stopped
+  volumes: ["media:/app/media", "../ml/modele:/app/modele:ro"]
+
+x-env-django: &env-django
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+
+x-env-app: &env-app
+  <<: *env-django
+  PG_USER: agri_app
+  PG_PASSWORD: ${PG_APP_PASSWORD}
+  PG_LECTURE_PASSWORD: ${PG_READONLY_PASSWORD}
+  MONGO_USER: agri_app
+  MONGO_PASSWORD: ${MONGO_APP_PASSWORD}
+  MONGO_LECTURE_PASSWORD: ${MONGO_READONLY_PASSWORD}
+  REDIS_USER: agri_app
+  REDIS_PASSWORD: ${REDIS_APP_PASSWORD}
+
+x-env-worker: &env-worker
+  <<: *env-django
+  PG_USER: agri_worker
+  PG_PASSWORD: ${PG_WORKER_PASSWORD}
+  MONGO_USER: agri_worker
+  MONGO_PASSWORD: ${MONGO_WORKER_PASSWORD}
+  REDIS_USER: agri_worker
+  REDIS_PASSWORD: ${REDIS_WORKER_PASSWORD}
+
+# Migrations et données de base : seul moment où agri_owner est utilisé.
+x-env-init: &env-init
+  <<: *env-app
+  PG_USER: agri_owner
+  PG_PASSWORD: ${PG_OWNER_PASSWORD}
+
+x-simple: &simple
+  PG_HOST: postgres
+  MONGO_HOSTS: mongo:27017
+  REDIS_HOST: redis
+
+x-replique: &replique
+  # libpq essaie les deux nœuds et garde celui qui accepte les écritures.
+  PG_HOST: pg-primary,pg-replica
+  MONGO_HOSTS: mongo1:27017,mongo2:27017,mongo3:27017
+  MONGO_REPLICA_SET: rs0
+  REDIS_SENTINELS: sentinel1:26379,sentinel2:26379,sentinel3:26379
+  REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_CLIENT_PASSWORD}
+
+x-postgres: &postgres
+  image: postgres:17
+  restart: unless-stopped
+  environment: &env-postgres
+    POSTGRES_DB: agrivision
+    POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
+    PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD}
+    PG_APP_PASSWORD: ${PG_APP_PASSWORD}
+    PG_WORKER_PASSWORD: ${PG_WORKER_PASSWORD}
+    PG_READONLY_PASSWORD: ${PG_READONLY_PASSWORD}
+    PG_REPL_PASSWORD: ${PG_REPL_PASSWORD}
+  command: ["postgres", "-c", "wal_level=replica", "-c", "wal_keep_size=512MB"]
+  healthcheck: &sante-postgres
+    test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "agrivision"]
+    interval: 3s
+    retries: 30
+
+x-mongo-noeud: &mongo-noeud
+  image: mongo:8.0
+  restart: unless-stopped
+  profiles: [replication]
+  entrypoint: ["bash", "/noeud.sh"]
+  environment: { MONGO_REPLICA_KEY: "${MONGO_REPLICA_KEY}" }
+  healthcheck: &sante-mongo
+    test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+    interval: 5s
+    timeout: 10s
+    retries: 30
+
+x-mongo-init: &mongo-init
+  image: mongo:8.0
+  restart: "no"
+  volumes: ["./mongo/init.js:/init.js:ro"]
+  environment: &env-mongo-init
+    MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    MONGO_WORKER_PASSWORD: ${MONGO_WORKER_PASSWORD}
+    MONGO_READONLY_PASSWORD: ${MONGO_READONLY_PASSWORD}
+
+x-redis: &redis
+  image: redis:7.4
+  restart: unless-stopped
+  entrypoint: ["sh", "/noeud.sh"]
+  environment: &env-redis
+    REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
+    REDIS_APP_PASSWORD: ${REDIS_APP_PASSWORD}
+    REDIS_WORKER_PASSWORD: ${REDIS_WORKER_PASSWORD}
+    REDIS_REPL_PASSWORD: ${REDIS_REPL_PASSWORD}
+    REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD}
+
+x-redis-replica: &redis-replica
+  <<: *redis
+  profiles: [replication]
+  environment: { <<: *env-redis, REDIS_MASTER_IP: 172.28.0.11 }
+  depends_on: [redis1]
+
+x-sentinel: &sentinel
+  image: redis:7.4
+  restart: unless-stopped
+  profiles: [replication]
+  entrypoint: ["sh", "/sentinel.sh"]
+  environment:
+    REDIS_MASTER_IP: 172.28.0.11
+    REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD}
+    REDIS_SENTINEL_CLIENT_PASSWORD: ${REDIS_SENTINEL_CLIENT_PASSWORD}
+  depends_on: [redis1, redis2, redis3]
+
+services:
+  # ───────────── Profil simple ─────────────
+  postgres:
+    <<: *postgres
+    profiles: [simple]
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pg:/var/lib/postgresql/data", "./postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro"]
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    profiles: [simple]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD}
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck: *sante-mongo
+
+  mongo-init:
+    <<: *mongo-init
+    profiles: [simple]
+    command: ["mongosh", "--quiet", "mongodb://admin:${MONGO_ADMIN_PASSWORD}@mongo:27017/admin", "/init.js"]
+    depends_on: { mongo: { condition: service_healthy } }
+
+  redis:
+    <<: *redis
+    profiles: [simple]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis:/data", "./redis/noeud.sh:/noeud.sh:ro"]
+
+  init:
+    <<: *api
+    restart: "no"
+    profiles: [simple]
+    command: ["sh", "-c", "python manage.py migrate && python manage.py initialiser_donnees"]
+    environment: { <<: [*env-init, *simple] }
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo-init: { condition: service_completed_successfully }
+
+  api:
+    <<: *api
+    profiles: [simple]
+    environment: { <<: [*env-app, *simple] }
+    ports: ["8000:8000"]
+    depends_on: { init: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *api
+    profiles: [simple]
+    command: ["python", "manage.py", "worker"]
+    environment: { <<: [*env-worker, *simple] }
+    depends_on: { init: { condition: service_completed_successfully } }
+
+  # Tests automatiques : seul service qui connaît les comptes administrateurs.
+  tests:
+    <<: *api
+    restart: "no"
+    profiles: [tests]
+    user: root
+    command: ["sh", "lancer_tests.sh"]
+    environment:
+      <<: [*env-app, *simple]
+      PG_ADMIN_PASSWORD: ${PG_ADMIN_PASSWORD}
+      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      MONGO_WORKER_PASSWORD: ${MONGO_WORKER_PASSWORD}
+      MONGO_READONLY_PASSWORD: ${MONGO_READONLY_PASSWORD}
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD}
+      REDIS_APP_PASSWORD: ${REDIS_APP_PASSWORD}
+      REDIS_WORKER_PASSWORD: ${REDIS_WORKER_PASSWORD}
+
+  # ───────────── Profil replication ─────────────
+  pg-primary:
+    <<: *postgres
+    profiles: [replication]
+    volumes: ["pg1:/var/lib/postgresql/data", "./postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro"]
+
+  pg-replica:
+    <<: *postgres
+    profiles: [replication]
+    entrypoint: ["bash", "/replica.sh"]
+    command: ["-c", "wal_level=replica", "-c", "wal_keep_size=512MB"]
+    environment: { <<: *env-postgres, PG_SOURCE: pg-primary }
+    volumes: ["pg2:/var/lib/postgresql/data", "./postgres/replica.sh:/replica.sh:ro"]
+    depends_on: { pg-primary: { condition: service_healthy } }
+
+  mongo1:
+    <<: *mongo-noeud
+    environment:
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY}
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD}
+    volumes: ["mongo1:/data/db", "./mongo/noeud.sh:/noeud.sh:ro"]
+  mongo2:
+    <<: *mongo-noeud
+    volumes: ["mongo2:/data/db", "./mongo/noeud.sh:/noeud.sh:ro"]
+  mongo3:
+    <<: *mongo-noeud
+    volumes: ["mongo3:/data/db", "./mongo/noeud.sh:/noeud.sh:ro"]
+
+  mongo-init-rs:
+    <<: *mongo-init
+    profiles: [replication]
+    environment: { <<: *env-mongo-init, MONGO_REPLICATION: "1" }
+    command: ["mongosh", "--quiet", "mongodb://admin:${MONGO_ADMIN_PASSWORD}@mongo1:27017/admin", "/init.js"]
+    depends_on:
+      mongo1: { condition: service_healthy }
+      mongo2: { condition: service_healthy }
+      mongo3: { condition: service_healthy }
+
+  redis1:
+    <<: *redis
+    profiles: [replication]
+    volumes: ["redis1:/data", "./redis/noeud.sh:/noeud.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.11 } }
+  redis2:
+    <<: *redis-replica
+    volumes: ["redis2:/data", "./redis/noeud.sh:/noeud.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.12 } }
+  redis3:
+    <<: *redis-replica
+    volumes: ["redis3:/data", "./redis/noeud.sh:/noeud.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.13 } }
+
+  sentinel1:
+    <<: *sentinel
+    volumes: ["sentinel1:/data", "./redis/sentinel.sh:/sentinel.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.21 } }
+  sentinel2:
+    <<: *sentinel
+    volumes: ["sentinel2:/data", "./redis/sentinel.sh:/sentinel.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.22 } }
+  sentinel3:
+    <<: *sentinel
+    volumes: ["sentinel3:/data", "./redis/sentinel.sh:/sentinel.sh:ro"]
+    networks: { default: { ipv4_address: 172.28.0.23 } }
+
+  init-rs:
+    <<: *api
+    restart: "no"
+    profiles: [replication]
+    command: ["sh", "-c", "python manage.py migrate && python manage.py initialiser_donnees"]
+    environment: { <<: [*env-init, *replique] }
+    depends_on:
+      pg-primary: { condition: service_healthy }
+      mongo-init-rs: { condition: service_completed_successfully }
+
+  api-rs:
+    <<: *api
+    profiles: [replication]
+    environment: { <<: [*env-app, *replique] }
+    ports: ["8000:8000"]
+    depends_on: { init-rs: { condition: service_completed_successfully } }
+
+  worker-rs:
+    <<: *api
+    profiles: [replication]
+    command: ["python", "manage.py", "worker"]
+    environment: { <<: [*env-worker, *replique] }
+    depends_on: { init-rs: { condition: service_completed_successfully } }
+
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.28.0.0/24, ip_range: 172.28.0.128/25 }] }
+
+volumes:
+  pg:
+  mongo:
+  redis:
+  pg1:
+  pg2:
+  mongo1:
+  mongo2:
+  mongo3:
+  redis1:
+  redis2:
+  redis3:
+  sentinel1:
+  sentinel2:
+  sentinel3:
+  media:

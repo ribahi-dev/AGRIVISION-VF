@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "AgriVision Maroc",
+    "slug": "agrivision-maroc",
+    "scheme": "agrivision",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "ma.agrivision.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#24563A",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "ma.agrivision.app" },
+    "web": { "favicon": "./assets/favicon.png" },
+    "extra": { "supportsRTL": true },
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      ["expo-camera", {
+        "cameraPermission": "AgriVision utilise la caméra pour photographier vos plantes.",
+        "recordAudioAndroid": false
+      }],
+      ["expo-image-picker", {
+        "photosPermission": "AgriVision lit la photo de plante que vous choisissez."
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "AgriVision utilise votre position pour placer un foyer ou votre zone d'alerte."
+      }]
+    ]
+  }
+}
