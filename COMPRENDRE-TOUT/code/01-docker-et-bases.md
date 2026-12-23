@@ -252,11 +252,11 @@ Début des services réels.
 130    postgres:
 131      <<: *postgres
 132      profiles: [simple]
-133      ports: ["127.0.0.1:5432:5432"]
+133      ports: ["127.0.0.1::5432"]
 134      volumes: ["pg:/var/lib/postgresql/data", "./postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro"]
 ```
 
-PostgreSQL en profil simple. `127.0.0.1:5432:5432` : le port n'est ouvert que sur votre PC, pas sur le Wi-Fi. `volumes` : les données survivent à l'arrêt du conteneur. Le script des comptes est placé dans un dossier que l'image PostgreSQL exécute à la création de la base.
+PostgreSQL en profil simple. `127.0.0.1::5432` : le port n'est ouvert que sur votre PC, pas sur le Wi-Fi. Rien entre les deux `:` : Docker choisit un port libre, donc pas de conflit avec un PostgreSQL déjà installé. `docker compose port postgres 5432` affiche le port choisi. `volumes` : les données survivent à l'arrêt du conteneur. Le script des comptes est placé dans un dossier que l'image PostgreSQL exécute à la création de la base.
 
 ```yaml
 136    mongo:
@@ -267,7 +267,7 @@ PostgreSQL en profil simple. `127.0.0.1:5432:5432` : le port n'est ouvert que su
 141        MONGO_INITDB_ROOT_USERNAME: admin
 142        MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD}
 143      command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
-144      ports: ["127.0.0.1:27017:27017"]
+144      ports: ["127.0.0.1::27017"]
 145      volumes: ["mongo:/data/db"]
 146      healthcheck: *sante-mongo
 ```
@@ -288,7 +288,7 @@ Initialisation de MongoDB. Elle attend que MongoDB soit en bonne santé, se conn
 154    redis:
 155      <<: *redis
 156      profiles: [simple]
-157      ports: ["127.0.0.1:6379:6379"]
+157      ports: ["127.0.0.1::6379"]
 158      volumes: ["redis:/data", "./redis/noeud.sh:/noeud.sh:ro"]
 ```
 
