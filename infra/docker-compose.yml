@@ -130,7 +130,7 @@ services:
   postgres:
     <<: *postgres
     profiles: [simple]
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1::5432"]
     volumes: ["pg:/var/lib/postgresql/data", "./postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro"]
 
   mongo:
@@ -141,7 +141,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD}
     command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
-    ports: ["127.0.0.1:27017:27017"]
+    ports: ["127.0.0.1::27017"]
     volumes: ["mongo:/data/db"]
     healthcheck: *sante-mongo
 
@@ -154,7 +154,7 @@ services:
   redis:
     <<: *redis
     profiles: [simple]
-    ports: ["127.0.0.1:6379:6379"]
+    ports: ["127.0.0.1::6379"]
     volumes: ["redis:/data", "./redis/noeud.sh:/noeud.sh:ro"]
 
   init:

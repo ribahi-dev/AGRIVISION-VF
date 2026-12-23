@@ -14,13 +14,12 @@ Lancez Docker Desktop et attendez qu'il indique qu'il est démarré.
 
 ## B. Démarrer le serveur
 
-1. Trouvez l'adresse de votre PC sur le Wi-Fi : `ipconfig` sous Windows, ligne *Adresse IPv4*. Exemple : `192.168.1.20`.
+1. Trouvez l'adresse de votre PC sur le Wi-Fi : `ipconfig` sous Windows, ligne *Adresse IPv4* de la carte **Wi-Fi** (pas VMware, VirtualBox ni WSL). Exemple : `192.168.1.20`.
 2. Dans un terminal :
 
 ```bash
 git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
 cd PROJET-DEV-MOBILE-V1
-git switch feature/olivier        # inutile quand les pull requests seront fusionnées dans main
 python infra/generer_env.py 192.168.1.20
 cd infra
 docker compose --profile simple up -d --build
@@ -139,6 +138,7 @@ Entraînez-vous avant : les durées changent un peu à chaque essai et d'un PC �
 | Problème | Solution |
 | --- | --- |
 | `Cannot connect to the Docker daemon` | Lancez Docker Desktop |
+| `failed to connect to the docker API` (Windows) | Docker Desktop n'est pas démarré : ouvrez-le et attendez *Engine running* |
 | `port is already allocated` | Un autre programme, ou l'autre profil, utilise le port 8000 |
 | `python` introuvable | Essayez `py` sous Windows, `python3` sous Linux |
 | `infra/.env existe déjà` | Normal : le script ne remplace jamais vos mots de passe |
