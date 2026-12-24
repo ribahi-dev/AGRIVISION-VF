@@ -114,6 +114,9 @@ Pour un serveur sur Internet, Caddy ajoute le HTTPS : voir [Mise en ligne](mise-
 | `simple` | 5 : trois bases, API, worker | Développer et tester |
 | `replication` | 13 : onze pour les bases, API, worker | Montrer les pannes (environ 770 Mo de mémoire mesurés) |
 
+Le plus simple, sous Windows : `DEMO-NOSQL.bat` lance le profil `replication`, l'application et un menu
+(rôles des nœuds, droits refusés, trajet d'un foyer, pannes, consoles).
+
 Les deux profils ont des volumes séparés : un compte créé dans l'un n'existe pas dans l'autre. Il ne
 faut pas les lancer ensemble, car ils utilisent le même port 8000.
 

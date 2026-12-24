@@ -99,7 +99,11 @@ docker compose --profile simple --profile tests run --rm tests
 ## Documentation
 
 **Pour apprendre le projet depuis zéro : [COMPRENDRE-TOUT](COMPRENDRE-TOUT/00-LIRE-EN-PREMIER.md)**, avec
-le cours, le code expliqué ligne par ligne, les questions du jury, le rapport et la présentation.
+le cours, le code expliqué ligne par ligne et les questions du jury.
+
+**Pour la soutenance :** [NoSQL & Big Data](COMPRENDRE-TOUT/soutenance-nosql/GUIDE.md) et
+[Développement mobile](COMPRENDRE-TOUT/soutenance-mobile/GUIDE.md). Chaque dossier contient le guide, le rapport
+et la présentation. `DEMO-NOSQL.bat` lance la démonstration des bases répliquées.
 
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)
 - [Comprendre le code de l'application](docs/comprendre-l-application.md)

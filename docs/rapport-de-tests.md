@@ -1,6 +1,6 @@
 # Rapport de tests
 
-État au 23 décembre 2026. Les mesures viennent d'une seule machine Linux (4 cœurs) : elles changent
+État au 24 décembre 2026. Les mesures viennent d'une seule machine Linux (4 cœurs) : elles changent
 d'une machine à l'autre, mais les écarts restent parlants.
 
 ## 1. Tests automatiques
@@ -9,7 +9,7 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
-| Serveur (`backend/core/tests/`) | 66 | Réussis | 88 % (objectif : 60 %) |
+| Serveur (`backend/core/tests/`) | 69 | Réussis | 82 % (objectif : 60 %) |
 | Application (`mobile/src/tests/`) | 57 | Réussis | 83 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
@@ -22,6 +22,7 @@ Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.
 | `test_meteo.py` | Risque de mildiou, panne du service, cache, position arrondie (la météo est imitée) |
 | `test_foyers.py` | Alerte au voisin seulement, rattrapage, rejet, outbox, reconstruction de Redis |
 | `test_securite.py` | Droits de chaque compte dans PostgreSQL, MongoDB et Redis |
+| `test_lanceur.py`, `test_demo_nosql.py` | Vérification du projet, code QR, comptes et trajet de la démonstration NoSQL |
 | `client.test.js` | Renouvellement du jeton, erreurs réseau |
 | `store.test.js` | Session, historique, mode hors ligne, avis provisoire, signalement différé |
 | `services.test.js` | Règles du diagnostic sur le téléphone, adresse du serveur, contraste des couleurs |
@@ -46,6 +47,10 @@ Dans les trois cas, l'ancien nœud principal est revenu ensuite comme réplica.
 
 Second essai, le 23/12/2026, avec le modèle définitif : MongoDB 10,3 s et 0 erreur ; Redis 6,6 s et
 5 erreurs. PostgreSQL n'a pas été refait. La durée varie donc d'un essai à l'autre.
+
+Troisième série, le 24/12/2026, avec le menu de `DEMO-NOSQL.bat` : MongoDB 10,4 s et 10,5 s, 0 erreur ;
+Redis 6,5 s et 4 erreurs. PostgreSQL, avec `pannes.py` : 0,8 s après la promotion. GitHub rejoue les
+pannes de MongoDB et de Redis à chaque pull request (`demo-nosql` dans `ci.yml`).
 
 La démonstration envoie `infra/demos/feuille-malade.jpg`, une photo de mildiou de la tomate tirée de
 PlantVillage : il faut un diagnostic « malade » pour pouvoir signaler un foyer.
