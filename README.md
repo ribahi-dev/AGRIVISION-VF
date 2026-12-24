@@ -37,7 +37,9 @@ Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : com
 
 ## Essayer sans rien configurer (Windows)
 
-1. Sur GitHub, touchez **Code > Download ZIP**, puis faites un clic droit sur le fichier > **Extraire tout**.
+1. Sur GitHub, touchez **Code > Download ZIP**. Faites un clic droit sur le fichier > **Propriétés**, cochez
+   **Débloquer** en bas si la case existe, puis **OK**. Ensuite, clic droit > **Extraire tout**. Sans cela, le
+   *Contrôle intelligent des applications* de Windows 11 peut bloquer les fichiers `.bat`.
 2. Dans le dossier extrait, double-cliquez sur **`LANCER.bat`**. Si Windows affiche un écran bleu, touchez
    *Informations complémentaires* > *Exécuter quand même*.
 3. Scannez le code QR qui s'ouvre, avec un iPhone ou un téléphone Android. L'application s'ouvre dans le

@@ -20,7 +20,7 @@ La version modifiable des présentations contient le texte à dire, dans les not
 - `1-titre-anime.mp4` et `2-carte-de-fin.mp4` : le début et la fin du film.
 - Les photos à analyser sont dans [photos-de-test](../photos-de-test).
 
-Laissez ce dossier dans le projet : les deux fichiers `.bat` ont besoin des dossiers voisins, et Docker Desktop doit être installé.
+Laissez ce dossier dans le projet : les deux fichiers `.bat` ont besoin des dossiers voisins, et Docker Desktop doit être installé. Si Windows bloque un fichier `.bat`, voyez [comment débloquer le ZIP](../COMPRENDRE-TOUT/07-installer-et-utiliser.md).
 
 ## Les autres documents
 
