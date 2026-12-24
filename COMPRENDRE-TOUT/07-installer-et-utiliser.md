@@ -139,7 +139,9 @@ Scénario de trois minutes :
 
 ## Démonstration des pannes
 
-Depuis `infra/`. Il faut environ 1 Go de mémoire libre.
+**Le plus simple :** double-cliquez sur `DEMO-NOSQL.bat`. Il lance les bases répliquées, l'application et un menu. Le choix 4 arrête MongoDB, le choix 5 arrête Redis. Le [guide NoSQL](soutenance-nosql/GUIDE.md) explique tout le déroulé. Les comptes créés avec `LANCER.bat` n'y existent pas : le programme en prépare trois.
+
+**À la main**, depuis `infra/`. Il faut environ 1 Go de mémoire libre.
 
 ```bash
 docker compose --profile simple stop

@@ -41,7 +41,7 @@ Chaque page montre le **vrai code avec ses numéros de ligne**, puis l'explique.
 | [11](code/11-mobile-tests-et-kotlin.md) | Module Kotlin, tests, essais sur émulateur |
 | [12](code/12-ia-entrainement.md) | Entraînement de l'IA |
 | [13](code/13-github.md) | GitHub Actions |
-| [14](code/14-lanceur.md) | `LANCER.bat`, version pour navigateur et code QR |
+| [14](code/14-lanceur.md) | `LANCER.bat`, `DEMO-NOSQL.bat`, version pour navigateur et code QR |
 
 **Non expliqués, volontairement :** les fichiers `__init__.py`, qui sont vides et indiquent seulement à Python qu'un dossier est un module ; `package-lock.json`, écrit par npm ; les images ; et `modele.onnx`, qui contient des millions de nombres appris.
 
@@ -56,8 +56,15 @@ Chaque page montre le **vrai code avec ses numéros de ligne**, puis l'explique.
 
 Pour lire sans GitHub ou imprimer : [COURS-COMPLET.pdf](COURS-COMPLET.pdf) (tous les chapitres) et [CODE-EXPLIQUE.pdf](CODE-EXPLIQUE.pdf) (tout le code, plus de 300 pages : à consulter, pas à imprimer).
 
-## Rapport et présentation
+## Les deux soutenances
 
-Le dossier [`rapport-et-presentation/`](rapport-et-presentation/) contient le rapport en Word et en PDF, et le lien vers la présentation. Les passages entre crochets, comme `[Membre 3]`, sont à compléter par le groupe.
+Le projet est présenté deux fois, à deux enseignants. Chaque module a son dossier, avec le guide, le rapport (Word et PDF) et la présentation (PDF).
 
-> **Version décrite.** Ce dossier décrit la branche `feature/olivier` au 23 décembre 2026. Si vous modifiez un fichier, les numéros de ligne changeront.
+| Module | Commencer par | Durée |
+| --- | --- | --- |
+| NoSQL & Big Data | [soutenance-nosql/GUIDE.md](soutenance-nosql/GUIDE.md) | 10 minutes strictes, vidéo à rendre une semaine avant |
+| Développement mobile | [soutenance-mobile/GUIDE.md](soutenance-mobile/GUIDE.md) | 10 à 15 minutes |
+
+Les passages entre crochets, comme `[Membre 3]`, sont à compléter par le groupe.
+
+> **Version décrite.** Ce dossier décrit le projet au 24 décembre 2026. Si vous modifiez un fichier, les numéros de ligne changeront.

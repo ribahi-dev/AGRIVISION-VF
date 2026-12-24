@@ -122,18 +122,36 @@ Installe, contrôle le code, teste, puis prépare le code Android.
 Lance le projet avec le script, sur une machine neuve, puis vérifie la page et le code QR. Le relance et l'arrête.
 
 ```yaml
-69    # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
-70    lanceur-windows:
-71      runs-on: windows-latest
-72      steps:
-73        - uses: actions/checkout@v4
-74        - shell: powershell
-75          run: |
-76            $erreurs = $null
-77            $script = (Resolve-Path infra/lancer.ps1).Path
-78            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
-79            $erreurs
-80            exit $erreurs.Count
+69    # La démonstration NoSQL : bases répliquées, droits refusés, pannes de MongoDB et de Redis.
+70    demo-nosql:
+71      runs-on: ubuntu-latest
+72      timeout-minutes: 30
+73      steps:
+74        - uses: actions/checkout@v4
+75        - name: Tout le menu, sans question
+76          shell: pwsh
+77          run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath demo.txt
+78        - name: Les deux bascules ont eu lieu
+79          run: |
+80            test "$(grep --count 'de nouveau accepté' demo.txt)" -ge 2
+81            test "$(grep --count 'refusé$' demo.txt)" -ge 7
+```
+
+Joue tout le menu de `DEMO-NOSQL.bat` : il faut deux bascules réussies et sept refus.
+
+```yaml
+83    # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
+84    lanceur-windows:
+85      runs-on: windows-latest
+86      steps:
+87        - uses: actions/checkout@v4
+88        - shell: powershell
+89          run: |
+90            $erreurs = $null
+91            $script = (Resolve-Path infra/lancer.ps1).Path
+92            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
+93            $erreurs
+94            exit $erreurs.Count
 ```
 
 Vérifie que le script est compris par le PowerShell de Windows.
@@ -459,7 +477,7 @@ Sauvegardes et rapports refaits automatiquement.
 26  infra/lancer.log
 ```
 
-Page du code QR et journal créés par `LANCER.bat`.
+Page du code QR et journal créés par `LANCER.bat` et `DEMO-NOSQL.bat`.
 
 <a id="f-mobile-gitignore"></a>
 

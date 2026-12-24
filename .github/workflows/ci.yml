@@ -66,6 +66,20 @@ jobs:
           ./infra/lancer.ps1 -Arreter
           if (docker ps -q) { throw 'Des conteneurs tournent encore.' }
 
+  # La démonstration NoSQL : bases répliquées, droits refusés, pannes de MongoDB et de Redis.
+  demo-nosql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tout le menu, sans question
+        shell: pwsh
+        run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath demo.txt
+      - name: Les deux bascules ont eu lieu
+        run: |
+          test "$(grep --count 'de nouveau accepté' demo.txt)" -ge 2
+          test "$(grep --count 'refusé$' demo.txt)" -ge 7
+
   # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
   lanceur-windows:
     runs-on: windows-latest

@@ -56,7 +56,7 @@ Un message explique son utilité, et la galerie reste possible. Après un refus 
 
 **L'application marche-t-elle sur iPhone ?**
 
-Le code JavaScript, en principe oui, mais nous ne l'avons pas essayé. Le diagnostic hors ligne n'existe que sur Android.
+Oui, elle a été essayée sur un iPhone avec Expo Go. Le diagnostic hors ligne n'existe que sur Android.
 
 **Pourquoi pas de notifications ?**
 
@@ -90,7 +90,7 @@ L'élection demande une majorité. Avec deux nœuds, le survivant est seul : 1 s
 
 **Avez-vous vraiment testé les pannes ?**
 
-Oui, sur un PC avec Docker : le primaire MongoDB arrêté brutalement, retour en 8,6 s puis 10,3 s sans erreur ; le maître Redis, 6,5 s puis 6,6 s avec 4 puis 5 appels en erreur. Limite : tout est sur la même machine.
+Oui, sur un PC avec Docker : le primaire MongoDB arrêté brutalement, retour en 8,6 à 10,5 s sans erreur ; le maître Redis, 6,5 à 6,6 s avec 4 à 5 appels en erreur. Limite : tout est sur la même machine.
 
 **Quel index avez-vous créé, et qu'apporte-t-il ?**
 
@@ -182,6 +182,10 @@ D'abord des essais avec de vrais agriculteurs et de vraies photos, puis la relec
 
 Plusieurs copies de l'API derrière un répartiteur, plusieurs workers, les photos dans un stockage dédié, et une vraie file de messages. L'API n'a presque pas d'état en mémoire, donc la copier est possible.
 
+## Un guide par module
+
+Minutage, démonstration et questions propres à chaque enseignant : [NoSQL & Big Data](soutenance-nosql/GUIDE.md), [Développement mobile](soutenance-mobile/GUIDE.md).
+
 ## Quels passages montrer selon le module
 
 | Module | À développer | À passer vite |
@@ -194,5 +198,5 @@ Le détail et le minutage sont dans les notes de la présentation.
 ## Trois pièges à éviter
 
 1. **Dire « 99 % » sans dire « en laboratoire ».** Le jury posera la question.
-2. **Dire « ça marche sur téléphone »** si personne ne l'a encore essayé. Faites cet essai avant la soutenance.
+2. **Dire « ça marche sur tous les téléphones ».** L'essai a été fait sur un iPhone et sur un émulateur Android. Essayez un vrai Android avant la soutenance.
 3. **Réciter.** Montrez un fichier et expliquez-le : c'est bien plus convaincant.
