@@ -1,14 +1,18 @@
 # Ouvrir l'application dans le navigateur d'un téléphone. Lancé par LANCER.bat.
 #   docker compose -f docker-compose.yml -f docker-compose.qr.yml --profile simple up -d --build
+# Avec le profil « replication » (DEMO-NOSQL.bat), la même page parle aux bases répliquées.
 services:
   # L'application (version navigateur) et l'API, à la même adresse.
   web:
     build: { context: .., dockerfile: mobile/Dockerfile }
     image: agrivision-web
     restart: unless-stopped
-    profiles: [simple]
+    profiles: [simple, replication]
     ports: ["${PORT_WEB:-8080}:80"]
-    depends_on: [api]
+
+  # Caddy appelle toujours « api » : ce second nom évite un second réglage.
+  api-rs:
+    networks: { default: { aliases: [api] } }
 
   # Adresse HTTPS temporaire et gratuite, sans compte. HTTPS est obligatoire pour le GPS.
   # Pas de redémarrage automatique : l'accès par Internet s'arrête avec le projet.

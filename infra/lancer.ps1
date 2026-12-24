@@ -4,6 +4,7 @@
 param(
     [switch]$Arreter,       # arrête le projet (ARRETER.bat)
     [switch]$WifiSeulement, # n'ouvre aucune adresse sur Internet
+    [switch]$NoSQL,         # bases répliquées et menu de démonstration (DEMO-NOSQL.bat)
     [switch]$SansQuestion   # ne pose aucune question (essais automatiques)
 )
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -12,6 +13,9 @@ $ProgressPreference = 'SilentlyContinue'
 Set-Location $PSScriptRoot
 $projet = 'agrivision'
 $journal = Join-Path $PSScriptRoot 'lancer.log'
+# Les deux profils ont des bases séparées et les mêmes ports : un seul tourne à la fois.
+$profil, $autre, $api, $worker = 'simple', 'replication', 'api', 'worker'
+if ($NoSQL) { $profil, $autre, $api, $worker = 'replication', 'simple', 'api-rs', 'worker-rs' }
 
 function Etape($texte) { Write-Host "`n== $texte" -ForegroundColor Cyan }
 function Bon($texte) { Write-Host "  [OK] $texte" -ForegroundColor Green }
@@ -21,7 +25,7 @@ function Arret($texte) {
     exit 1
 }
 function Compose {
-    docker compose -f docker-compose.yml -f docker-compose.qr.yml --profile simple @args
+    docker compose -f docker-compose.yml -f docker-compose.qr.yml --profile $profil @args
 }
 
 # ───────────── Docker ─────────────
@@ -133,9 +137,10 @@ function Trouver-Port($port) {
 function Lancer-Services {
     Etape '3/5  Installation et démarrage'
     Info 'La première fois, comptez 10 à 20 minutes selon votre connexion. Ensuite, moins de 2 minutes.'
-    if (docker ps -q --filter "label=com.docker.compose.project=$projet" --filter 'label=com.docker.compose.service=api-rs') {
-        Info 'Arrêt de la démonstration de réplication, qui utilise les mêmes ports.'
-        docker compose --profile replication stop
+    $apiAutre = if ($NoSQL) { 'api' } else { 'api-rs' }
+    if (docker ps -q --filter "label=com.docker.compose.project=$projet" --filter "label=com.docker.compose.service=$apiAutre") {
+        Info 'Arrêt de l''autre version du projet, qui utilise les mêmes ports. Ses données sont gardées.'
+        docker compose -f docker-compose.yml -f docker-compose.qr.yml --profile $autre stop
     }
     $env:PORT_API = Trouver-Port 8000
     $env:PORT_WEB = Trouver-Port 8080
@@ -172,9 +177,9 @@ function Verifier-Projet {
     $pannes = @()
     if (Attendre-Adresse "$local/api/health" 90) { Bon 'Le serveur répond' } else { $pannes += 'serveur' }
     if (Test-Adresse $local) { Bon "L'application s'ouvre" } else { $pannes += 'application' }
-    Compose exec -T api python manage.py verifier
+    Compose exec -T $api python manage.py verifier
     if ($LASTEXITCODE -ne 0) { $pannes += 'bases ou IA' }
-    if (@(Compose ps --status running --services) -contains 'worker') { Bon 'Les alertes sont actives' } else { $pannes += 'alertes' }
+    if (@(Compose ps --status running --services) -contains $worker) { Bon 'Les alertes sont actives' } else { $pannes += 'alertes' }
     if ($pannes) {
         Garder-Journal
         Arret "En panne : $($pannes -join ', '). Relancez LANCER.bat. Si cela continue, envoyez le fichier $journal"
@@ -231,18 +236,73 @@ function Afficher-CodeQR {
         Info "Pour tous les réseaux, connectez le PC au partage de connexion d'un téléphone, puis relancez."
     }
     $page = Join-Path $PSScriptRoot 'code-qr.html'
-    $html = Compose exec -T api python manage.py code_qr $adresse | Out-String
+    $html = Compose exec -T $api python manage.py code_qr $adresse | Out-String
     [IO.File]::WriteAllText($page, $html)
     Write-Host "`n  $adresse`n" -ForegroundColor White
     if (-not $SansQuestion) { Start-Process $page }
     Info "Le code QR est ouvert dans le navigateur (infra\code-qr.html)."
 }
 
+# ───────────── Démonstration NoSQL ─────────────
+function Demo { Compose exec -T $api python manage.py demo_nosql @args }
+
+function Simuler-Panne($base) {
+    # Le nœud principal est arrêté brutalement pendant que l'API est appelée en continu.
+    $noeud = Demo primaire $base | Select-Object -Last 1
+    if (-not $noeud) { Info 'Aucun nœud principal trouvé. Attendez 30 secondes, puis recommencez.'; return }
+    $noeud = "$noeud".Trim()
+    $id = Compose ps -q $noeud
+    Info "$noeud est le nœud principal. Il sera arrêté dans quelques secondes."
+    $arret = Start-Job { param($id) Start-Sleep 9; docker kill $id } -ArgumentList $id
+    try { Demo ecrire $base }
+    finally {
+        Wait-Job $arret | Out-Null
+        Remove-Job $arret
+        docker start $id | Out-Null
+    }
+    Info "$noeud est redémarré : il rattrape son retard et rejoint le groupe."
+}
+
+function Ouvrir-Console($base) {
+    Info 'Pour revenir au menu : exit'
+    # Les mots de passe restent dans les conteneurs : ils ne s'affichent pas à l'écran.
+    if ($base -eq 'postgres') {
+        Compose exec (Demo primaire postgres | Select-Object -Last 1).Trim() psql -U postgres -d agrivision
+    } elseif ($base -eq 'mongo') {
+        Compose exec mongo1 bash -c 'exec mongosh agrivision --quiet -u admin -p $MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin'
+    } else {
+        Compose exec (Demo primaire redis | Select-Object -Last 1).Trim() sh -c 'REDISCLI_AUTH=$REDIS_ADMIN_PASSWORD exec redis-cli --user admin'
+    }
+}
+
+function Afficher-Menu {
+    while ($true) {
+        Write-Host "`n  DEMONSTRATION NOSQL" -ForegroundColor Magenta
+        Write-Host '  1  Rôle de chaque nœud           5  Panne de Redis'
+        Write-Host '  2  Droits : essais interdits     6  Console PostgreSQL'
+        Write-Host '  3  Trajet du dernier foyer       7  Console MongoDB'
+        Write-Host '  4  Panne de MongoDB              8  Console Redis'
+        Write-Host '  9  Nouveaux mots de passe        0  Tout arrêter'
+        switch ((Read-Host "`n  Votre choix").Trim()) {
+            '1' { Demo etat }
+            '2' { Demo droits }
+            '3' { Demo trajet }
+            '4' { Simuler-Panne mongo }
+            '5' { Simuler-Panne redis }
+            '6' { Ouvrir-Console postgres }
+            '7' { Ouvrir-Console mongo }
+            '8' { Ouvrir-Console redis }
+            '9' { Demo comptes }
+            '0' { return }
+        }
+    }
+}
+
 # ───────────── Programme ─────────────
 if ($Arreter) {
     Etape 'Arrêt du projet'
     if (-not (Test-Docker)) { Bon 'Docker est arrêté : le projet aussi'; exit 0 }
-    Compose --profile tunnel stop
+    Compose --profile $autre --profile tunnel stop
     if ($LASTEXITCODE -ne 0) { Arret "L'arrêt a échoué. Quittez Docker Desktop." }
     Bon 'Projet arrêté. Les données sont gardées.'
     exit 0
@@ -254,8 +314,25 @@ Lancer-Services
 Verifier-Projet
 Afficher-CodeQR
 Write-Host "`n  Tout est prêt. Gardez ce PC allumé et connecté pendant les essais." -ForegroundColor Green
+if ($NoSQL) {
+    Etape 'Comptes de démonstration'
+    Demo comptes
+    if ($SansQuestion) {
+        # Essai automatique : tout le menu, sauf les consoles.
+        foreach ($action in 'etat', 'droits', 'trajet') {
+            Demo $action
+            if ($LASTEXITCODE -ne 0) { Arret "La démonstration « $action » a échoué." }
+        }
+        foreach ($base in 'mongo', 'redis') {
+            $avant = Demo primaire $base
+            Simuler-Panne $base
+            if ((Demo primaire $base) -eq $avant) { Info "Le même nœud est redevenu principal : $avant" }
+        }
+    }
+}
 if (-not $SansQuestion) {
-    Read-Host "`n  Touchez Entrée pour tout arrêter" | Out-Null
+    if ($NoSQL) { Afficher-Menu }
+    else { Read-Host "`n  Touchez Entrée pour tout arrêter" | Out-Null }
     Compose --profile tunnel stop
     Bon 'Projet arrêté. Les données sont gardées.'
 }
