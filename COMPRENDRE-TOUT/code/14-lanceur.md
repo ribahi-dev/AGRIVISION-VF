@@ -649,30 +649,35 @@ Le reste est l'application. Une adresse inconnue renvoie la page d'accueil.
 **Rôle.** Fabrique la version pour navigateur, en deux temps.
 
 ```text
-1  # Version de l'application pour navigateur. Contexte de construction : la racine du dépôt.
-2  FROM node:22-slim AS construction
-3  WORKDIR /projet/mobile
-4  COPY mobile/package.json mobile/package-lock.json ./
-5  COPY mobile/modules modules
-6  RUN npm ci --no-audit --no-fund
-7  COPY ml/modele/modele.json ../ml/modele/
-8  COPY mobile ./
+ 1  # Version de l'application pour navigateur. Contexte de construction : la racine du dépôt.
+ 2  FROM node:22-slim AS construction
+ 3  WORKDIR /projet/mobile
+ 4  COPY mobile/package.json mobile/package-lock.json ./
+ 5  COPY mobile/modules modules
+ 6  # Connexion instable : on recommence, et le cache garde ce qui est déjà téléchargé.
+ 7  RUN --mount=type=cache,target=/root/.npm \
+ 8      for essai in 1 2 3 4 5; do \
+ 9        npm ci --no-audit --no-fund --prefer-offline --maxsockets=5 && exit 0; \
+10        echo "Téléchargement interrompu, reprise ($essai/5)"; sleep 5; \
+11      done; exit 1
+12  COPY ml/modele/modele.json ../ml/modele/
+13  COPY mobile ./
 ```
 
-Node installe les bibliothèques et copie le code. Les bibliothèques d'abord : Docker les garde en mémoire si elles n'ont pas changé.
+Node installe les bibliothèques et copie le code. Les bibliothèques d'abord : Docker les garde en mémoire si elles n'ont pas changé. Si la connexion coupe, `npm ci` recommence jusqu'à cinq fois. Le cache (`--mount=type=cache`) garde ce qui est déjà téléchargé, sans grossir l'image.
 
 ```text
- 9  # L'API répond à la même adresse que la page : pas d'adresse IP à écrire.
-10  ENV EXPO_PUBLIC_API_URL=/api CI=1 EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
-11  RUN npx expo export --platform web --output-dir /site
+14  # L'API répond à la même adresse que la page : pas d'adresse IP à écrire.
+15  ENV EXPO_PUBLIC_API_URL=/api CI=1 EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
+16  RUN npx expo export --platform web --output-dir /site
 ```
 
 Transforme l'application en page web.
 
 ```text
-13  FROM caddy:2-alpine
-14  COPY infra/web/Caddyfile /etc/caddy/Caddyfile
-15  COPY --from=construction /site /srv
+18  FROM caddy:2-alpine
+19  COPY infra/web/Caddyfile /etc/caddy/Caddyfile
+20  COPY --from=construction /site /srv
 ```
 
 L'image finale ne contient que Caddy et le résultat : elle est petite.
