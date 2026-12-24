@@ -4,7 +4,7 @@
 
 Sous Windows, un seul fichier fait tout le travail :
 
-1. Sur GitHub, touchez *Code* > *Download ZIP*, puis clic droit sur le fichier > *Extraire tout*.
+1. Sur GitHub, touchez *Code* > *Download ZIP*. Clic droit sur le fichier > *Propriétés* > cochez *Débloquer* en bas, si la case existe > *OK*. Puis clic droit > *Extraire tout*.
 2. Double-cliquez sur `LANCER.bat`. Si Windows affiche un écran bleu, touchez *Informations complémentaires* > *Exécuter quand même*.
 3. Scannez le code QR avec n'importe quel téléphone. L'application s'ouvre dans le navigateur.
 
@@ -15,6 +15,8 @@ Sous Windows, un seul fichier fait tout le travail :
 | 3. Démarrage | Docker construit l'application, le serveur et les bases |
 | 4. Vérifications | Il teste la page, l'API, les trois bases, le modèle d'IA et les alertes |
 | 5. Code QR | Il ouvre une adresse HTTPS temporaire et affiche son code QR |
+
+**« Le Contrôle intelligent des applications a bloqué un fichier » ?** Windows 11 bloque les `.bat` venus d'Internet. Supprimez le dossier extrait, débloquez le ZIP comme à l'étape 1, puis extrayez-le de nouveau. Débloquez seulement un ZIP pris sur le GitHub du projet, et laissez la protection de Windows active. Autre solution : `git clone`, qui ne pose pas ce problème.
 
 **Pourquoi HTTPS ?** Les navigateurs refusent le GPS sur une page HTTP. Un tunnel Cloudflare donne une adresse HTTPS sans ouvrir de port sur le PC.
 
