@@ -114,6 +114,8 @@ Scannez le QR code. Chaque modification apparaît immédiatement. Le diagnostic 
 
 **Bonne photo :** une seule feuille, de près, nette, en plein jour, sur un fond simple.
 
+**Pas de plante sous la main ?** Le dossier [`photos-de-test`](../photos-de-test/README.md) contient 54 photos, avec la réponse de notre IA pour chacune.
+
 ## G. La démonstration de la soutenance
 
 Préparez tout **avant** d'entrer :

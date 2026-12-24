@@ -117,12 +117,12 @@ Installe, contrôle le code, teste, puis prépare le code Android.
 65          run: |
 66            ./infra/lancer.ps1 -Arreter
 67            if (docker ps -q) { throw 'Des conteneurs tournent encore.' }
-68
 ```
 
 Lance le projet avec le script, sur une machine neuve, puis vérifie la page et le code QR. Le relance et l'arrête.
 
 ```yaml
+69    # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
 70    lanceur-windows:
 71      runs-on: windows-latest
 72      steps:
@@ -134,7 +134,6 @@ Lance le projet avec le script, sur une machine neuve, puis vérifie la page et 
 78            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
 79            $erreurs
 80            exit $erreurs.Count
-81
 ```
 
 Vérifie que le script est compris par le PowerShell de Windows.
