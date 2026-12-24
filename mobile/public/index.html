@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover : l'application occupe tout l'écran des iPhone à encoche. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07070F" />
+    <meta name="robots" content="noindex" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+      html, body { height: 100%; margin: 0; background: #07070F; }
+      /* 100dvh : hauteur réellement visible, sans la barre d'adresse du navigateur. */
+      body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+      #root { display: flex; height: 100%; flex: 1; }
+      /* Sous 16 px, l'iPhone agrandit la page dès qu'on touche un champ. */
+      input, textarea { font-size: max(16px, 1em); }
+    </style>
+  </head>
+  <body>
+    <noscript>Activez JavaScript pour ouvrir AgriVision Maroc.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

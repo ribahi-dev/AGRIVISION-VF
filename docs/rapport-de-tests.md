@@ -9,7 +9,7 @@ Ils sont lancés par GitHub Actions à chaque pull request (`.github/workflows/c
 
 | Partie | Tests | Résultat | Couverture |
 | --- | --- | --- | --- |
-| Serveur (`backend/core/tests/`) | 62 | Réussis | 88 % (objectif : 60 %) |
+| Serveur (`backend/core/tests/`) | 66 | Réussis | 88 % (objectif : 60 %) |
 | Application (`mobile/src/tests/`) | 57 | Réussis | 83 % des lignes |
 
 Les tests du serveur utilisent de vraies bases, avec les vrais comptes limités.

@@ -1377,94 +1377,104 @@ Enregistre le choix, puis redémarre l'application si nécessaire.
  5  import { useDispatch, useSelector } from 'react-redux';
  6
  7  import { testerServeur } from '../api/routes';
- 8  import { useT } from '../i18n';
- 9  import { normaliserServeur } from '../services/serveur';
-10  import { vibrer } from '../services/vibration';
-11  import { changerPreference } from '../store/preferences';
-12  import { couleurs, espace } from '../theme';
-13  import { Bouton, Champ, Message, Texte } from './base';
-14  import { Entree, Tactile, Verre } from './Verre';
+ 8  import { API_URL } from '../config';
+ 9  import { useT } from '../i18n';
+10  import { normaliserServeur } from '../services/serveur';
+11  import { vibrer } from '../services/vibration';
+12  import { changerPreference } from '../store/preferences';
+13  import { couleurs, espace } from '../theme';
+14  import { Bouton, Champ, Message, Texte } from './base';
+15  import { Entree, Tactile, Verre } from './Verre';
 ```
 
 Imports.
 
 ```javascript
-16  export default function ReglageServeur() {
-17    const t = useT();
-18    const dispatch = useDispatch();
-19    const actuel = useSelector((e) => e.preferences.serveur);
-20    const [ouvert, setOuvert] = useState(false);
-21    const [saisie, setSaisie] = useState(actuel.replace(/\/api$/, ''));
-22    const [probleme, setProbleme] = useState(null);
-23    const [etat, setEtat] = useState('attente'); // attente, essai, ok
+17  // Dans un navigateur, l'API est à la même adresse que la page : il n'y a rien à régler.
+18  export default function ReglageServeur() {
+19    return API_URL.startsWith('/') ? null : <Reglage />;
+20  }
+```
+
+Dans la version pour navigateur, l'adresse de l'API commence par `/` : elle est la même que celle de la page, donc rien ne s'affiche.
+
+```javascript
+22  function Reglage() {
+23    const t = useT();
+24    const dispatch = useDispatch();
+25    const actuel = useSelector((e) => e.preferences.serveur);
+26    const [ouvert, setOuvert] = useState(false);
+27    const [saisie, setSaisie] = useState(actuel.replace(/\/api$/, ''));
+28    const [probleme, setProbleme] = useState(null);
+29    const [etat, setEtat] = useState('attente'); // attente, essai, ok
 ```
 
 État : panneau ouvert, texte tapé, problème et étape.
 
 ```javascript
-25    async function enregistrer() {
-26      const adresse = normaliserServeur(saisie);
-27      setProbleme(adresse ? null : 'serveurInvalide');
-28      if (!adresse) return;
-29      setEtat('essai');
-30      const repond = await testerServeur(adresse).catch(() => false);
-31      setEtat(repond ? 'ok' : 'attente');
+31    async function enregistrer() {
+32      const adresse = normaliserServeur(saisie);
+33      setProbleme(adresse ? null : 'serveurInvalide');
+34      if (!adresse) return;
+35      setEtat('essai');
+36      const repond = await testerServeur(adresse).catch(() => false);
+37      setEtat(repond ? 'ok' : 'attente');
 ```
 
 Vérifie l'adresse, puis teste si le serveur répond.
 
 ```javascript
-32      if (!repond) {
-33        vibrer.attention();
-34        setProbleme('serveurMuet');
-35        return;
-36      }
-37      vibrer.succes();
-38      dispatch(changerPreference({ cle: 'serveur', valeur: adresse }));
-39    }
+38      if (!repond) {
+39        vibrer.attention();
+40        setProbleme('serveurMuet');
+41        return;
+42      }
+43      vibrer.succes();
+44      dispatch(changerPreference({ cle: 'serveur', valeur: adresse }));
+45    }
 ```
 
 Pas de réponse : message. Réponse : enregistre l'adresse.
 
 ```javascript
-41    return (
-42      <View style={styles.zone}>
-43        <Tactile style={styles.lien} onPress={() => setOuvert(!ouvert)}
-44          accessibilityState={{ expanded: ouvert }}>
-45          <Ionicons name="server-outline" size={15} color={couleurs.texteDoux} />
-46          <Texte type="petit">{t('serveur')}</Texte>
-47          <Ionicons name={ouvert ? 'chevron-up' : 'chevron-down'} size={15} color={couleurs.texteDoux} />
-48        </Tactile>
+47    return (
+48      <View style={styles.zone}>
+49        <Tactile style={styles.lien} onPress={() => setOuvert(!ouvert)}
+50          accessibilityState={{ expanded: ouvert }}>
+51          <Ionicons name="server-outline" size={15} color={couleurs.texteDoux} />
+52          <Texte type="petit">{t('serveur')}</Texte>
+53          <Ionicons name={ouvert ? 'chevron-up' : 'chevron-down'} size={15} color={couleurs.texteDoux} />
+54        </Tactile>
 ```
 
 Lien qui ouvre et ferme le panneau.
 
 ```javascript
-49        {ouvert && (
-50          <Entree>
-51            <Verre style={styles.bloc}>
-52              <Champ libelle={t('serveur')} aide={t('serveurAide')} erreur={probleme && t(probleme)}
-53                testID="serveur" selectTextOnFocus value={saisie} onChangeText={(x) => { setSaisie(x); setEtat('attente'); }}
-54                autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-55              {etat === 'ok' && <Message ton="succes">{t('serveurOk')}</Message>}
-56              <Bouton variante="ligne" titre={t('enregistrer')} charge={etat === 'essai'}
-57                onPress={enregistrer} />
-58            </Verre>
-59          </Entree>
-60        )}
-61      </View>
-62    );
-63  }
+55        {ouvert && (
+56          <Entree>
+57            <Verre style={styles.bloc}>
+58              <Champ libelle={t('serveur')} aide={t('serveurAide')} erreur={probleme && t(probleme)}
+59                testID="serveur" selectTextOnFocus value={saisie} onChangeText={(x) => { setSaisie(x); setEtat('attente'); }}
+60                autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+61              {etat === 'ok' && <Message ton="succes">{t('serveurOk')}</Message>}
+62              <Bouton variante="ligne" titre={t('enregistrer')} charge={etat === 'essai'}
+63                onPress={enregistrer} />
+64            </Verre>
+65          </Entree>
+66        )}
+67      </View>
+68    );
+69  }
 ```
 
 Champ, confirmation et bouton.
 
 ```javascript
-65  const styles = StyleSheet.create({
-66    zone: { gap: espace.s, marginTop: 'auto' },
-67    lien: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, minHeight: 44 },
-68    bloc: { gap: espace.m },
-69  });
+71  const styles = StyleSheet.create({
+72    zone: { gap: espace.s, marginTop: 'auto' },
+73    lien: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6, minHeight: 44 },
+74    bloc: { gap: espace.m },
+75  });
 ```
 
 Styles.

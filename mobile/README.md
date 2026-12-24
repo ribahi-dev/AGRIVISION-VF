@@ -26,8 +26,18 @@ L'application trouve seule l'adresse du PC. Si cela échoue, copier `.env.exampl
 | Erreur 400 sur cette page | Ajouter l'IP à `DJANGO_ALLOWED_HOSTS` dans `infra/.env`, puis relancer Docker Compose |
 | Carte grise | La carte a besoin d'Internet, pas seulement du Wi-Fi local |
 
-`npx expo start --web` ouvre un aperçu dans le navigateur. L'API doit alors être servie à la même
-adresse que la page, car elle refuse les autres sites : préférer le téléphone.
+## Version pour navigateur
+
+`LANCER.bat` construit cette version avec `mobile/Dockerfile` et affiche un code QR. Caddy sert la page et
+l'API à la même adresse, car l'API refuse les autres sites. Les fichiers `*.web.js` remplacent ce qui n'existe
+pas dans un navigateur :
+
+| Téléphone | Navigateur |
+| --- | --- |
+| SQLite | IndexedDB |
+| Coffre chiffré | localStorage |
+| Caméra dans l'écran | Appareil photo du téléphone |
+| Diagnostic sans réseau | Non disponible : utiliser l'APK |
 
 ## Vérifier
 

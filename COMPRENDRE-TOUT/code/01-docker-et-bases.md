@@ -313,11 +313,11 @@ Service `init`. Il crée les tables (`migrate`), puis ajoute les cultures, les m
 171      <<: *api
 172      profiles: [simple]
 173      environment: { <<: [*env-app, *simple] }
-174      ports: ["8000:8000"]
+174      ports: ["${PORT_API:-8000}:8000"]
 175      depends_on: { init: { condition: service_completed_successfully } }
 ```
 
-L'**API**. Le port 8000 est ouvert à tout le réseau local, car le téléphone doit l'atteindre. Elle attend qu'`init` se soit terminé sans erreur.
+L'**API**. `${PORT_API:-8000}` signifie : le port choisi par le script, sinon 8000. Le port 8000 est ouvert à tout le réseau local, car le téléphone doit l'atteindre. Elle attend qu'`init` se soit terminé sans erreur.
 
 ```yaml
 177    worker:
@@ -462,7 +462,7 @@ Trois Sentinels. Trois, car il faut une majorité : 2 votes sur 3.
 279      <<: *api
 280      profiles: [replication]
 281      environment: { <<: [*env-app, *replique] }
-282      ports: ["8000:8000"]
+282      ports: ["${PORT_API:-8000}:8000"]
 283      depends_on: { init-rs: { condition: service_completed_successfully } }
 284
 285    worker-rs:

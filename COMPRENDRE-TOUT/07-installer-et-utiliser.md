@@ -1,5 +1,29 @@
 # 7. Installer et utiliser le projet
 
+## Le plus simple : LANCER.bat
+
+Sous Windows, un seul fichier fait tout le travail :
+
+1. Sur GitHub, touchez *Code* > *Download ZIP*, puis clic droit sur le fichier > *Extraire tout*.
+2. Double-cliquez sur `LANCER.bat`. Si Windows affiche un écran bleu, touchez *Informations complémentaires* > *Exécuter quand même*.
+3. Scannez le code QR avec n'importe quel téléphone. L'application s'ouvre dans le navigateur.
+
+| Étape du script | Ce qui se passe |
+| --- | --- |
+| 1. Docker | Il installe Docker Desktop s'il manque et le démarre |
+| 2. Réglages | Il crée les mots de passe et propose de coller une clé Gemini |
+| 3. Démarrage | Docker construit l'application, le serveur et les bases |
+| 4. Vérifications | Il teste la page, l'API, les trois bases, le modèle d'IA et les alertes |
+| 5. Code QR | Il ouvre une adresse HTTPS temporaire et affiche son code QR |
+
+**Pourquoi HTTPS ?** Les navigateurs refusent le GPS sur une page HTTP. Un tunnel Cloudflare donne une adresse HTTPS sans ouvrir de port sur le PC.
+
+**Attention :** toute personne qui a le lien peut ouvrir l'application. Le lien change à chaque lancement et s'arrête avec le projet (touche *Entrée*, ou `ARRETER.bat`). Le PC doit rester allumé.
+
+**Limite :** dans un navigateur, il n'y a pas d'avis sans réseau. Pour montrer cette fonction, utilisez l'APK.
+
+La suite de cette page explique l'installation à la main, utile pour développer.
+
 ## A. Ce qu'il faut installer
 
 | Outil | Pour quoi |

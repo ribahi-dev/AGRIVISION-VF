@@ -41,6 +41,7 @@ Chaque page montre le **vrai code avec ses numéros de ligne**, puis l'explique.
 | [11](code/11-mobile-tests-et-kotlin.md) | Module Kotlin, tests, essais sur émulateur |
 | [12](code/12-ia-entrainement.md) | Entraînement de l'IA |
 | [13](code/13-github.md) | GitHub Actions |
+| [14](code/14-lanceur.md) | `LANCER.bat`, version pour navigateur et code QR |
 
 **Non expliqués, volontairement :** les fichiers `__init__.py`, qui sont vides et indiquent seulement à Python qu'un dossier est un module ; `package-lock.json`, écrit par npm ; les images ; et `modele.onnx`, qui contient des millions de nombres appris.
 
