@@ -109,28 +109,32 @@ Installe, contrôle le code, teste, puis prépare le code Android.
 57            curl --fail --silent http://localhost:8080/ | grep "AgriVision"
 58            curl --fail --silent http://localhost:8080/api/health
 59            grep "<svg" infra/code-qr.html > /dev/null
-60        - name: Relancer ne casse rien, puis arrêter
+60        - name: Relancer ne casse rien
 61          shell: pwsh
-62          run: |
-63            ./infra/lancer.ps1 -SansQuestion -WifiSeulement
-64            ./infra/lancer.ps1 -Arreter
+62          run: ./infra/lancer.ps1 -SansQuestion -WifiSeulement
+63        - name: Arrêter
+64          shell: pwsh
+65          run: |
+66            ./infra/lancer.ps1 -Arreter
+67            if (docker ps -q) { throw 'Des conteneurs tournent encore.' }
+68
 ```
 
 Lance le projet avec le script, sur une machine neuve, puis vérifie la page et le code QR. Le relance et l'arrête.
 
 ```yaml
-66    # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
-67    lanceur-windows:
-68      runs-on: windows-latest
-69      steps:
-70        - uses: actions/checkout@v4
-71        - shell: powershell
-72          run: |
-73            $erreurs = $null
-74            $script = (Resolve-Path infra/lancer.ps1).Path
-75            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
-76            $erreurs
-77            exit $erreurs.Count
+70    lanceur-windows:
+71      runs-on: windows-latest
+72      steps:
+73        - uses: actions/checkout@v4
+74        - shell: powershell
+75          run: |
+76            $erreurs = $null
+77            $script = (Resolve-Path infra/lancer.ps1).Path
+78            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
+79            $erreurs
+80            exit $erreurs.Count
+81
 ```
 
 Vérifie que le script est compris par le PowerShell de Windows.
