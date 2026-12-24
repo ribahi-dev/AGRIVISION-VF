@@ -74,7 +74,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tout le menu, sans question
         shell: pwsh
-        run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath demo.txt
+        run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath $env:GITHUB_WORKSPACE/demo.txt
       - name: Les deux bascules ont eu lieu
         run: |
           test "$(grep --count 'de nouveau accepté' demo.txt)" -ge 2

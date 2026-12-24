@@ -15,8 +15,8 @@ Wi-Fi suffisent.
 ## Installer
 
 ```bash
-git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
-cd PROJET-DEV-MOBILE-V1
+git clone https://github.com/ribahi-dev/AGRIVISION-VF.git
+cd AGRIVISION-VF
 python3 infra/generer_env.py
 echo "DOMAINE=api.votre-domaine.ma" >> infra/.env
 # Facultatif : coller la clé Gemini après GEMINI_CLE= dans infra/.env
@@ -59,7 +59,7 @@ bash infra/restaurer.sh sauvegardes/2027-01-15_10h00       # remplace les donné
 Pour une sauvegarde chaque nuit, ajoutez avec `crontab -e` :
 
 ```text
-0 3 * * * cd /chemin/PROJET-DEV-MOBILE-V1 && bash infra/sauvegarder.sh
+0 3 * * * cd /chemin/AGRIVISION-VF && bash infra/sauvegarder.sh
 ```
 
 Copiez régulièrement ce dossier sur une autre machine : une sauvegarde gardée sur le même serveur

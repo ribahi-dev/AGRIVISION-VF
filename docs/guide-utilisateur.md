@@ -5,7 +5,7 @@ Le résultat de l'application est une aide. Il ne remplace pas l'avis d'un techn
 ## Installer l'application
 
 1. Sur un téléphone Android 10 ou plus récent, ouvrez la page
-   [Releases](https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/releases) et téléchargez
+   [Releases](https://github.com/ribahi-dev/AGRIVISION-VF/releases) et téléchargez
    `AgriVision-Maroc.apk`.
 2. Ouvrez le fichier et acceptez l'installation. Android prévient que l'application ne vient pas du
    Play Store : c'est normal.

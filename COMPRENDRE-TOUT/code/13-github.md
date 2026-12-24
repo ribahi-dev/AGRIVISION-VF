@@ -130,7 +130,7 @@ Lance le projet avec le script, sur une machine neuve, puis vérifie la page et 
 74        - uses: actions/checkout@v4
 75        - name: Tout le menu, sans question
 76          shell: pwsh
-77          run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath demo.txt
+77          run: ./infra/lancer.ps1 -NoSQL -SansQuestion -WifiSeulement | Tee-Object -FilePath $env:GITHUB_WORKSPACE/demo.txt
 78        - name: Les deux bascules ont eu lieu
 79          run: |
 80            test "$(grep --count 'de nouveau accepté' demo.txt)" -ge 2

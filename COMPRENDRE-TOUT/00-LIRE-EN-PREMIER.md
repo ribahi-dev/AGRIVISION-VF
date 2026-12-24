@@ -62,8 +62,8 @@ Le projet est présenté deux fois, à deux enseignants. Chaque module a son dos
 
 | Module | Commencer par | Durée |
 | --- | --- | --- |
-| NoSQL & Big Data | [soutenance-nosql/GUIDE.md](soutenance-nosql/GUIDE.md) | 10 minutes strictes, vidéo à rendre une semaine avant |
-| Développement mobile | [soutenance-mobile/GUIDE.md](soutenance-mobile/GUIDE.md) | 10 à 15 minutes |
+| NoSQL & Big Data | [soutenance/nosql/GUIDE.md](../soutenance/nosql/GUIDE.md) | 10 minutes strictes, vidéo à rendre une semaine avant |
+| Développement mobile | [soutenance/mobile/GUIDE.md](../soutenance/mobile/GUIDE.md) | 10 à 15 minutes |
 
 Les passages entre crochets, comme `[Membre 3]`, sont à compléter par le groupe.
 

@@ -184,7 +184,7 @@ Plusieurs copies de l'API derrière un répartiteur, plusieurs workers, les phot
 
 ## Un guide par module
 
-Minutage, démonstration et questions propres à chaque enseignant : [NoSQL & Big Data](soutenance-nosql/GUIDE.md), [Développement mobile](soutenance-mobile/GUIDE.md).
+Minutage, démonstration et questions propres à chaque enseignant : [NoSQL & Big Data](../soutenance/nosql/GUIDE.md), [Développement mobile](../soutenance/mobile/GUIDE.md).
 
 ## Quels passages montrer selon le module
 

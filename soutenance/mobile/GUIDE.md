@@ -6,8 +6,8 @@ La présentation finale dure **10 à 15 minutes**. La nôtre en prend 13 : 1 min
 
 | Livrable demandé | Où il est | État |
 | --- | --- | --- |
-| 1. Cahier des charges | Version 2.1, dans le projet | Prêt |
-| 2. Dépôt GitHub | `ribahi-dev/PROJET-DEV-MOBILE-V1` | Prêt |
+| 1. Cahier des charges | [Version 2.1](../cahier-des-charges/Cahier-des-charges-v2.1.pdf) | Prêt |
+| 2. Dépôt GitHub | `ribahi-dev/AGRIVISION-VF` | Prêt |
 | 3. Documentation utilisateur et technique | Dossier `docs` du dépôt | Prête |
 | 4. Rapport de tests | `docs/rapport-de-tests.md` | Prêt |
 | 5. Présentation finale | Présentation Développement mobile | Noms à compléter |

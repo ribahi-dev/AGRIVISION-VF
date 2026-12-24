@@ -5,7 +5,7 @@ et qui prévient les agriculteurs voisins quand un foyer apparaît. Après le r�
 d'action, rappelle le contrôle de la plante et annonce les jours favorables au mildiou.
 
 **Installer l'application :** télécharger `AgriVision-Maroc.apk` dans
-[Releases](https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1/releases), puis suivre le
+[Releases](https://github.com/ribahi-dev/AGRIVISION-VF/releases), puis suivre le
 [guide d'utilisation](docs/guide-utilisateur.md).
 
 Projet EMSI 4IIR 2026-2027, commun aux modules **Développement mobile** et **NoSQL & Big Data**.
@@ -59,8 +59,8 @@ Il faut Git, Docker Desktop, Python 3 et Node.js LTS.
 ### 1. Le serveur et les bases
 
 ```bash
-git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
-cd PROJET-DEV-MOBILE-V1
+git clone https://github.com/ribahi-dev/AGRIVISION-VF.git
+cd AGRIVISION-VF
 python infra/generer_env.py 192.168.1.20   # remplacer par l'adresse IP Wi-Fi du PC
 cd infra
 docker compose --profile simple up -d --build
@@ -101,8 +101,8 @@ docker compose --profile simple --profile tests run --rm tests
 **Pour apprendre le projet depuis zéro : [COMPRENDRE-TOUT](COMPRENDRE-TOUT/00-LIRE-EN-PREMIER.md)**, avec
 le cours, le code expliqué ligne par ligne et les questions du jury.
 
-**Pour la soutenance :** [NoSQL & Big Data](COMPRENDRE-TOUT/soutenance-nosql/GUIDE.md) et
-[Développement mobile](COMPRENDRE-TOUT/soutenance-mobile/GUIDE.md). Chaque dossier contient le guide, le rapport
+**Pour la soutenance : [ouvrir le dossier soutenance](soutenance/LIRE-MOI.md)**, avec [NoSQL & Big Data](soutenance/nosql/GUIDE.md) et
+[Développement mobile](soutenance/mobile/GUIDE.md). Chaque dossier contient le guide, le rapport
 et la présentation. `DEMO-NOSQL.bat` lance la démonstration des bases répliquées.
 
 - [Comprendre le code du serveur](docs/comprendre-le-serveur.md)

@@ -42,8 +42,8 @@ Lancez Docker Desktop et attendez qu'il indique qu'il est démarré.
 2. Dans un terminal :
 
 ```bash
-git clone https://github.com/ribahi-dev/PROJET-DEV-MOBILE-V1.git
-cd PROJET-DEV-MOBILE-V1
+git clone https://github.com/ribahi-dev/AGRIVISION-VF.git
+cd AGRIVISION-VF
 python infra/generer_env.py 192.168.1.20
 cd infra
 docker compose --profile simple up -d --build
@@ -139,7 +139,7 @@ Scénario de trois minutes :
 
 ## Démonstration des pannes
 
-**Le plus simple :** double-cliquez sur `DEMO-NOSQL.bat`. Il lance les bases répliquées, l'application et un menu. Le choix 4 arrête MongoDB, le choix 5 arrête Redis. Le [guide NoSQL](soutenance-nosql/GUIDE.md) explique tout le déroulé. Les comptes créés avec `LANCER.bat` n'y existent pas : le programme en prépare trois.
+**Le plus simple :** double-cliquez sur `DEMO-NOSQL.bat`. Il lance les bases répliquées, l'application et un menu. Le choix 4 arrête MongoDB, le choix 5 arrête Redis. Le [guide NoSQL](../soutenance/nosql/GUIDE.md) explique tout le déroulé. Les comptes créés avec `LANCER.bat` n'y existent pas : le programme en prépare trois.
 
 **À la main**, depuis `infra/`. Il faut environ 1 Go de mémoire libre.
 
