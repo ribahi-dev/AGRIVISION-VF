@@ -121,6 +121,12 @@ Pour l'IA : `numpy` (calculs sur des tableaux), `onnxruntime` (exécute le modè
 
 Un connecteur par base : PostgreSQL, MongoDB, Redis.
 
+```text
+11  segno==1.6.6
+```
+
+`segno` dessine le code QR de `LANCER.bat`.
+
 <a id="f-backend-requirements-dev-txt"></a>
 
 ## `backend/requirements-dev.txt`

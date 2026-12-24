@@ -34,7 +34,24 @@ Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : com
 | `ml/` | Entraînement du modèle et export ONNX |
 | `docs/` | Documentation |
 
-## Démarrer
+## Essayer sans rien configurer (Windows)
+
+1. Sur GitHub, touchez **Code > Download ZIP**, puis faites un clic droit sur le fichier > **Extraire tout**.
+2. Dans le dossier extrait, double-cliquez sur **`LANCER.bat`**. Si Windows affiche un écran bleu, touchez
+   *Informations complémentaires* > *Exécuter quand même*.
+3. Scannez le code QR qui s'ouvre, avec un iPhone ou un téléphone Android. L'application s'ouvre dans le
+   navigateur, sans installation.
+
+Le script installe Docker Desktop s'il manque (il demande votre accord, et parfois un redémarrage du PC),
+crée les mots de passe, démarre les bases, le serveur et l'application, puis vérifie que tout répond.
+La première fois dure 10 à 20 minutes. Il faut 15 Go libres et Internet. `ARRETER.bat` arrête tout, sans
+effacer les données.
+
+> Le lien du code QR passe par un tunnel HTTPS gratuit de Cloudflare. Toute personne qui a ce lien peut
+> ouvrir l'application tant que le projet tourne. Il est prévu pour des essais, pas pour une mise en ligne.
+> Pour rester sur votre Wi-Fi : `LANCER.bat -WifiSeulement`.
+
+## Démarrer pour développer
 
 Il faut Git, Docker Desktop, Python 3 et Node.js LTS.
 

@@ -94,7 +94,7 @@ Ouvrez ensuite une **pull request** sur GitHub : une demande de fusion que les a
 
 | Fichier | Ce qu'il fait |
 | --- | --- |
-| `ci.yml` | Démarre les vraies bases et lance les 62 tests du serveur ; contrôle et teste l'application |
+| `ci.yml` | Démarre les vraies bases et lance les 66 tests du serveur ; contrôle et teste l'application ; lance tout le projet avec `lancer.ps1` |
 | `android.yml` | Fabrique l'APK, l'installe sur un Android émulé et joue trois parcours |
 
 Coche verte : tout passe. Croix rouge : cliquez dessus pour lire l'erreur. **On ne fusionne pas avec une croix rouge.**

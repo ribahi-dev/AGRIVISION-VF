@@ -94,6 +94,51 @@ Prépare Node.js 22.
 
 Installe, contrôle le code, teste, puis prépare le code Android.
 
+```yaml
+46    # Comme un membre du groupe : un dossier neuf, un seul script, puis l'application répond.
+47    lanceur:
+48      runs-on: ubuntu-latest
+49      timeout-minutes: 30
+50      steps:
+51        - uses: actions/checkout@v4
+52        - name: Lancer le projet avec le script
+53          shell: pwsh
+54          run: ./infra/lancer.ps1 -SansQuestion -WifiSeulement
+55        - name: La page et le code QR existent
+56          run: |
+57            curl --fail --silent http://localhost:8080/ | grep "AgriVision"
+58            curl --fail --silent http://localhost:8080/api/health
+59            grep "<svg" infra/code-qr.html > /dev/null
+60        - name: Relancer ne casse rien
+61          shell: pwsh
+62          run: ./infra/lancer.ps1 -SansQuestion -WifiSeulement
+63        - name: Arrêter
+64          shell: pwsh
+65          run: |
+66            ./infra/lancer.ps1 -Arreter
+67            if (docker ps -q) { throw 'Des conteneurs tournent encore.' }
+68
+```
+
+Lance le projet avec le script, sur une machine neuve, puis vérifie la page et le code QR. Le relance et l'arrête.
+
+```yaml
+70    lanceur-windows:
+71      runs-on: windows-latest
+72      steps:
+73        - uses: actions/checkout@v4
+74        - shell: powershell
+75          run: |
+76            $erreurs = $null
+77            $script = (Resolve-Path infra/lancer.ps1).Path
+78            [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
+79            $erreurs
+80            exit $erreurs.Count
+81
+```
+
+Vérifie que le script est compris par le PowerShell de Windows.
+
 <a id="f-github-workflows-android-yml"></a>
 
 ## `.github/workflows/android.yml`
@@ -347,6 +392,14 @@ Le garde pour la prochaine fois.
 
 LF pour les scripts. Le modèle est binaire : Git n'y touche pas.
 
+```text
+ 8  # Les scripts Windows gardent des fins de ligne Windows, même dans le ZIP de GitHub.
+ 9  *.bat text eol=crlf
+10  *.ps1 text eol=crlf
+```
+
+Les scripts Windows gardent leurs propres fins de ligne.
+
 <a id="f-gitignore"></a>
 
 ## `.gitignore`
@@ -400,6 +453,14 @@ Données d'entraînement.
 ```
 
 Sauvegardes et rapports refaits automatiquement.
+
+```text
+24  # Créés par LANCER.bat
+25  infra/code-qr.html
+26  infra/lancer.log
+```
+
+Page du code QR et journal créés par `LANCER.bat`.
 
 <a id="f-mobile-gitignore"></a>
 

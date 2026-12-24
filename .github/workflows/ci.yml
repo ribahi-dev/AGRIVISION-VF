@@ -42,3 +42,39 @@ jobs:
       - run: npm test
       - name: L'application Android se construit
         run: npx expo export --platform android --output-dir /tmp/android
+
+  # Comme un membre du groupe : un dossier neuf, un seul script, puis l'application répond.
+  lanceur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lancer le projet avec le script
+        shell: pwsh
+        run: ./infra/lancer.ps1 -SansQuestion -WifiSeulement
+      - name: La page et le code QR existent
+        run: |
+          curl --fail --silent http://localhost:8080/ | grep "AgriVision"
+          curl --fail --silent http://localhost:8080/api/health
+          grep "<svg" infra/code-qr.html > /dev/null
+      - name: Relancer ne casse rien
+        shell: pwsh
+        run: ./infra/lancer.ps1 -SansQuestion -WifiSeulement
+      - name: Arrêter
+        shell: pwsh
+        run: |
+          ./infra/lancer.ps1 -Arreter
+          if (docker ps -q) { throw 'Des conteneurs tournent encore.' }
+
+  # Le script doit être compris par la version de PowerShell livrée avec Windows (5.1).
+  lanceur-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $erreurs = $null
+          $script = (Resolve-Path infra/lancer.ps1).Path
+          [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$erreurs)
+          $erreurs
+          exit $erreurs.Count

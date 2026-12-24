@@ -1,0 +1,9 @@
+**
+!mobile
+!ml/modele/modele.json
+!infra/web/Caddyfile
+mobile/node_modules
+mobile/coverage
+mobile/.expo
+mobile/e2e
+mobile/.env

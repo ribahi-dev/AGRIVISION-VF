@@ -1165,69 +1165,109 @@ Puis l'historique et les signalements.
 
 ## `mobile/src/stockage/baseLocale.web.js`
 
-**Rôle.** Même travail dans un navigateur, pour l'aperçu. Metro choisit automatiquement un fichier `.web.js`.
+**Rôle.** Même travail dans un navigateur, pour la version ouverte par code QR. Metro choisit automatiquement un fichier `.web.js`. IndexedDB est la base de données des navigateurs.
 
 ```javascript
-1  // Aperçu dans le navigateur, pendant le développement : mêmes fonctions avec localStorage.
-2  const lire = (table) => JSON.parse(localStorage.getItem(table)) ?? {};
-3  const ecrire = (table, donnees) => localStorage.setItem(table, JSON.stringify(donnees));
+1  // Version pour navigateur : mêmes fonctions que baseLocale.js, avec IndexedDB à la place de SQLite.
+2  // localStorage ne convient pas : il est limité à 5 Mo, soit une vingtaine de photos.
+3  const TABLES = ['diagnostic', 'signalement', 'reglage'];
+4  let ouverture = null;
 ```
 
-Lit et écrit dans `localStorage`.
+Les trois « tables », et la base ouverte, gardée pour la suite.
 
 ```javascript
- 5  const lireTable = (table, utilisateurId) =>
- 6    Object.values(lire(table)).filter((l) => l.utilisateurId === utilisateurId).map((l) => l.contenu);
- 7
- 8  function ajouter(table, cle, utilisateurId, contenu) {
- 9    ecrire(table, { ...lire(table), [cle]: { utilisateurId, contenu } });
-10  }
+ 6  /** IndexedDB répond par des événements : on les transforme en promesse. */
+ 7  const attendre = (demande) => new Promise((resoudre, rejeter) => {
+ 8    demande.onsuccess = () => resoudre(demande.result);
+ 9    demande.onerror = () => rejeter(demande.error);
+10  });
 ```
 
-Lit les lignes d'une personne, ajoute une ligne.
+IndexedDB prévient avec `onsuccess` et `onerror`. On en fait une promesse, pour pouvoir écrire `await`.
 
 ```javascript
-12  export const lireDiagnostics = async (utilisateurId) =>
-13    lireTable('diagnostic', utilisateurId).sort((a, b) => b.date.localeCompare(a.date));
-14  export const ecrireDiagnostic = async (utilisateurId, d) =>
-15    ajouter('diagnostic', d.id, utilisateurId, d);
+12  function ouvrir() {
+13    if (!ouverture) {
+14      const demande = indexedDB.open('agrivision', 1);
+15      demande.onupgradeneeded = () => {
+16        for (const table of TABLES) demande.result.createObjectStore(table);
+17      };
+18      ouverture = attendre(demande);
+19    }
+20    return ouverture;
+21  }
 ```
 
-Diagnostics.
+Ouvre la base une seule fois. `onupgradeneeded` s'exécute à la première ouverture : il crée les tables.
 
 ```javascript
-17  export const lireSignalementsEnAttente = async (utilisateurId) =>
-18    lireTable('signalement', utilisateurId);
-19  export const garderSignalement = async (utilisateurId, s) =>
-20    ajouter('signalement', s.diagnostic_id, utilisateurId, s);
-21  export async function oublierSignalement(diagnosticId) {
-22    const { [diagnosticId]: _, ...reste } = lire('signalement');
-23    ecrire('signalement', reste);
-24  }
+23  async function table(nom, mode = 'readonly') {
+24    return (await ouvrir()).transaction(nom, mode).objectStore(nom);
+25  }
 ```
 
-Signalements. La ligne 22 recopie tout sauf une clé.
+Donne accès à une table, en lecture seule par défaut.
 
 ```javascript
-26  export const lireReglage = async (cle) => lire('reglage')[cle] ?? null;
-27  export const ecrireReglage = async (cle, valeur) =>
-28    ecrire('reglage', { ...lire('reglage'), [cle]: valeur });
+27  const lire = async (nom, cle) => attendre((await table(nom)).get(cle));
+28  const ecrire = async (nom, cle, valeur) =>
+29    void await attendre((await table(nom, 'readwrite')).put(valeur, cle));
+30  const effacer = async (nom, cle) =>
+31    void await attendre((await table(nom, 'readwrite')).delete(cle));
+```
+
+Lire, écrire et effacer une ligne à partir de sa clé.
+
+```javascript
+33  async function lireTable(nom, utilisateurId) {
+34    const lignes = await attendre((await table(nom)).getAll());
+35    return lignes.filter((l) => l.utilisateurId === utilisateurId).map((l) => l.contenu);
+36  }
+```
+
+Lit les lignes d'une seule personne.
+
+```javascript
+38  export const lireDiagnostics = async (utilisateurId) =>
+39    (await lireTable('diagnostic', utilisateurId)).sort((a, b) => b.date.localeCompare(a.date));
+40  export const ecrireDiagnostic = (utilisateurId, d) =>
+41    ecrire('diagnostic', d.id, { utilisateurId, contenu: d });
+```
+
+Diagnostics, du plus récent au plus ancien.
+
+```javascript
+43  export const lireSignalementsEnAttente = (utilisateurId) => lireTable('signalement', utilisateurId);
+44  export const garderSignalement = (utilisateurId, s) =>
+45    ecrire('signalement', s.diagnostic_id, { utilisateurId, contenu: s });
+46  export const oublierSignalement = (diagnosticId) => effacer('signalement', diagnosticId);
+```
+
+Signalements en attente d'envoi.
+
+```javascript
+48  export const lireReglage = async (cle) => (await lire('reglage', cle)) ?? null;
+49  export const ecrireReglage = (cle, valeur) => ecrire('reglage', cle, valeur);
 ```
 
 Réglages.
 
 ```javascript
-30  export async function effacerUtilisateur(utilisateurId) {
-31    const { [`suivis:${utilisateurId}`]: _, ...reglages } = lire('reglage');
-32    ecrire('reglage', reglages);
-33    for (const table of ['diagnostic', 'signalement']) {
-34      const lignes = Object.entries(lire(table));
-35      ecrire(table, Object.fromEntries(lignes.filter(([, l]) => l.utilisateurId !== utilisateurId)));
-36    }
-37  }
+51  export async function effacerUtilisateur(utilisateurId) {
+52    const diagnostics = await lireDiagnostics(utilisateurId);
+53    const signalements = await lireSignalementsEnAttente(utilisateurId);
+54    await effacer('reglage', `suivis:${utilisateurId}`);
+55    for (const { id } of diagnostics) {
+56      await effacer('reglage', `complet:${id}:fr`);
+57      await effacer('reglage', `complet:${id}:ar`);
+58      await effacer('diagnostic', id);
+59    }
+60    for (const s of signalements) await effacer('signalement', s.diagnostic_id);
+61  }
 ```
 
-Efface les données d'une personne.
+Efface les données d'une personne quand elle supprime son compte.
 
 <a id="f-mobile-src-stockage-coffre-js"></a>
 
@@ -1265,7 +1305,7 @@ Lit la session, ou `null`.
 
 ## `mobile/src/stockage/coffre.web.js`
 
-**Rôle.** Version navigateur, sans chiffrement : développement seulement.
+**Rôle.** Version navigateur. Elle est sans chiffrement : l’application installée protège mieux la session.
 
 ```javascript
 1  // Aperçu dans le navigateur, pendant le développement seulement.

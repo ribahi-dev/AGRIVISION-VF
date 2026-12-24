@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { testerServeur } from '../api/routes';
+import { API_URL } from '../config';
 import { useT } from '../i18n';
 import { normaliserServeur } from '../services/serveur';
 import { vibrer } from '../services/vibration';
@@ -13,7 +14,12 @@ import { couleurs, espace } from '../theme';
 import { Bouton, Champ, Message, Texte } from './base';
 import { Entree, Tactile, Verre } from './Verre';
 
+// Dans un navigateur, l'API est à la même adresse que la page : il n'y a rien à régler.
 export default function ReglageServeur() {
+  return API_URL.startsWith('/') ? null : <Reglage />;
+}
+
+function Reglage() {
   const t = useT();
   const dispatch = useDispatch();
   const actuel = useSelector((e) => e.preferences.serveur);

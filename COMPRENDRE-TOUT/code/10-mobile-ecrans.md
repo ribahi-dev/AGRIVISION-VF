@@ -651,7 +651,7 @@ Styles.
  3  import * as ImagePicker from 'expo-image-picker';
  4  import { LinearGradient } from 'expo-linear-gradient';
  5  import { useEffect, useRef, useState } from 'react';
- 6  import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
+ 6  import { ActivityIndicator, Image, Linking, Platform, StyleSheet, View } from 'react-native';
  7  import { useIsFocused } from '@react-navigation/native';
  8  import Animated, {
  9    Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
@@ -765,164 +765,177 @@ Prend la photo. `await` attend le résultat sans bloquer l'application.
 Choisit dans la galerie, sauf annulation.
 
 ```javascript
- 91    async function analyser() {
- 92      setEtat('analyse');
- 93      setErreur(null);
- 94      let uri;
- 95      try {
- 96        uri = await compresser(photo.uri, photo.width);
- 97      } catch {
- 98        setErreur({ code: 'photo' });
- 99        setEtat('attente');
-100        return;
-101      }
+91    /** Dans un navigateur : ouvre l'appareil photo du téléphone, sans permission à demander. */
+92    async function ouvrirAppareil() {
+93      setErreur(null);
+94      const choix = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], cameraType: 'back' });
+95      if (!choix.canceled) setPhoto(choix.assets[0]);
+96    }
+```
+
+Dans un navigateur, ouvre l'appareil photo du téléphone lui-même : il marche sur tous les modèles.
+
+```javascript
+ 98    async function analyser() {
+ 99      setEtat('analyse');
+100      setErreur(null);
+101      let uri;
+102      try {
+103        uri = await compresser(photo.uri, photo.width);
+104      } catch {
+105        setErreur({ code: 'photo' });
+106        setEtat('attente');
+107        return;
+108      }
 ```
 
 Réduit la photo. Échec : message, et on s'arrête.
 
 ```javascript
-102      const resultat = await dispatch(diagnostiquer(uri));
-103      setEtat('attente');
-104      if (resultat.error) {
-105        setErreur(resultat.payload);
-106        return;
-107      }
-108      setPhoto(null);
-109      navigation.navigate('Resultat', { id: resultat.payload.id });
-110    }
+109      const resultat = await dispatch(diagnostiquer(uri));
+110      setEtat('attente');
+111      if (resultat.error) {
+112        setErreur(resultat.payload);
+113        return;
+114      }
+115      setPhoto(null);
+116      navigation.navigate('Resultat', { id: resultat.payload.id });
+117    }
 ```
 
 Lance `diagnostiquer`, puis ouvre le résultat.
 
 ```javascript
-112    if (photo) {
-113      const analyse = etat === 'analyse';
-114      return (
-115        <Ecran onglet>
-116          <Entree>
-117            <Texte type="titre">{t(analyse ? 'analyseEnCours' : 'apercu')}</Texte>
-118            <Texte type="petit">{t('apercuAide')}</Texte>
-119          </Entree>
-120          <Entree rang={1} style={styles.apercu}>
-121            <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-122            <Viseur analyse={analyse} />
-123          </Entree>
-124          <Erreur erreur={erreur} />
-125          <Bouton icone="sparkles" titre={t(analyse ? 'analyseEnCours' : 'analyser')}
-126            charge={analyse} onPress={analyser} />
-127          <Bouton variante="ligne" icone="refresh" titre={t('reprendre')} inactif={analyse}
-128            onPress={() => { setPhoto(null); setErreur(null); }} />
-129        </Ecran>
-130      );
-131    }
+119    if (photo) {
+120      const analyse = etat === 'analyse';
+121      return (
+122        <Ecran onglet>
+123          <Entree>
+124            <Texte type="titre">{t(analyse ? 'analyseEnCours' : 'apercu')}</Texte>
+125            <Texte type="petit">{t('apercuAide')}</Texte>
+126          </Entree>
+127          <Entree rang={1} style={styles.apercu}>
+128            <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+129            <Viseur analyse={analyse} />
+130          </Entree>
+131          <Erreur erreur={erreur} />
+132          <Bouton icone="sparkles" titre={t(analyse ? 'analyseEnCours' : 'analyser')}
+133            charge={analyse} onPress={analyser} />
+134          <Bouton variante="ligne" icone="refresh" titre={t('reprendre')} inactif={analyse}
+135            onPress={() => { setPhoto(null); setErreur(null); }} />
+136        </Ecran>
+137      );
+138    }
 ```
 
 Avec une photo : aperçu, « Analyser » et « Reprendre ».
 
 ```javascript
-132    if (!permission) return <Attente />;
-133    if (!permission.granted) {
-134      return (
-135        <Ecran onglet>
-136          <Texte type="titre">{t('scan')}</Texte>
-137          <Entree>
-138            <Verre style={styles.permission}>
-139              <View style={styles.permissionIcone}>
-140                <Ionicons name="camera" size={34} color={couleurs.violetClair} />
-141              </View>
-142              <Texte style={styles.centre}>{t('cameraNecessaire')}</Texte>
-143            </Verre>
-144          </Entree>
+139    const web = Platform.OS === 'web';
+140    if (!web && !permission) return <Attente />;
+141    if (web || !permission.granted) {
+142      return (
+143        <Ecran onglet>
+144          <Texte type="titre">{t('scan')}</Texte>
+145          <Entree>
+146            <Verre style={styles.permission}>
+147              <View style={styles.permissionIcone}>
+148                <Ionicons name="camera" size={34} color={couleurs.violetClair} />
+149              </View>
+150              <Texte style={styles.centre}>{t(web ? 'cadrer' : 'cameraNecessaire')}</Texte>
+151            </Verre>
+152          </Entree>
 ```
 
-Autorisation pas encore connue : attente. Refusée : explication.
+Autorisation pas encore connue : attente. Navigateur ou autorisation refusée : cet écran, avec une explication.
 
 ```javascript
-145          {/* Après deux refus, Android ne pose plus la question : il faut passer par les réglages. */}
-146          {permission.canAskAgain
-147            ? <Bouton icone="camera" titre={t('autoriserCamera')} onPress={demander} />
-148            : <Bouton icone="settings" titre={t('ouvrirReglages')} onPress={Linking.openSettings} />}
-149          <Bouton variante="ligne" icone="images-outline" titre={t('galerie')} onPress={choisir} />
-150        </Ecran>
-151      );
-152    }
+153          {web && <Bouton icone="camera" titre={t('prendrePhoto')} onPress={ouvrirAppareil} />}
+154          {/* Après deux refus, Android ne pose plus la question : il faut passer par les réglages. */}
+155          {!web && (permission.canAskAgain
+156            ? <Bouton icone="camera" titre={t('autoriserCamera')} onPress={demander} />
+157            : <Bouton icone="settings" titre={t('ouvrirReglages')} onPress={Linking.openSettings} />)}
+158          <Bouton variante="ligne" icone="images-outline" titre={t('galerie')} onPress={choisir} />
+159        </Ecran>
+160      );
+161    }
 ```
 
-Demande l'autorisation, ou ouvre les réglages si Android ne la propose plus.
+Navigateur : prendre la photo. Application : demander l'autorisation, ou ouvrir les réglages si Android ne la propose plus.
 
 ```javascript
-153    return (
-154      <View style={styles.plein}>
-155        {visible && (
-156          <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={lampe}
-157            onCameraReady={() => setPrete(true)} />
-158        )}
-159        <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill} locations={[0, 0.2, 0.62, 1]}
-160          colors={['rgba(7,7,15,0.8)', 'rgba(7,7,15,0)', 'rgba(7,7,15,0)', 'rgba(7,7,15,0.94)']} />
+162    return (
+163      <View style={styles.plein}>
+164        {visible && (
+165          <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={lampe}
+166            onCameraReady={() => setPrete(true)} />
+167        )}
+168        <LinearGradient pointerEvents="none" style={StyleSheet.absoluteFill} locations={[0, 0.2, 0.62, 1]}
+169          colors={['rgba(7,7,15,0.8)', 'rgba(7,7,15,0)', 'rgba(7,7,15,0)', 'rgba(7,7,15,0.94)']} />
 ```
 
 Caméra plein écran, seulement si l'onglet est visible, et dégradé pour lire les textes.
 
 ```javascript
-161        <View style={[styles.interface, {
-162          paddingTop: top + espace.m, paddingBottom: bottom + HAUTEUR_BARRE + espace.l + 8,
-163        }]}>
-164          <View style={styles.consigne}><Texte type="petit" poids={500} style={styles.consigneTexte}>{t('cadrer')}</Texte></View>
-165          <View style={styles.zoneViseur}><Viseur /></View>
-166          <Erreur erreur={erreur} />
-167          <View style={styles.commandes}>
-168            <BoutonIcone icone="images-outline" libelle={t('galerie')} onPress={choisir} style={styles.cote} />
-169            <Declencheur libelle={t('prendrePhoto')} inactif={!prete} charge={etat === 'capture'}
-170              onPress={photographier} />
-171            <BoutonIcone icone={lampe ? 'flash' : 'flash-outline'} actif={lampe} style={styles.cote}
-172              libelle={t(lampe ? 'eteindreFlash' : 'allumerFlash')} onPress={() => setLampe(!lampe)} />
-173          </View>
-174        </View>
-175      </View>
-176    );
-177  }
+170        <View style={[styles.interface, {
+171          paddingTop: top + espace.m, paddingBottom: bottom + HAUTEUR_BARRE + espace.l + 8,
+172        }]}>
+173          <View style={styles.consigne}><Texte type="petit" poids={500} style={styles.consigneTexte}>{t('cadrer')}</Texte></View>
+174          <View style={styles.zoneViseur}><Viseur /></View>
+175          <Erreur erreur={erreur} />
+176          <View style={styles.commandes}>
+177            <BoutonIcone icone="images-outline" libelle={t('galerie')} onPress={choisir} style={styles.cote} />
+178            <Declencheur libelle={t('prendrePhoto')} inactif={!prete} charge={etat === 'capture'}
+179              onPress={photographier} />
+180            <BoutonIcone icone={lampe ? 'flash' : 'flash-outline'} actif={lampe} style={styles.cote}
+181              libelle={t(lampe ? 'eteindreFlash' : 'allumerFlash')} onPress={() => setLampe(!lampe)} />
+182          </View>
+183        </View>
+184      </View>
+185    );
+186  }
 ```
 
 Consigne, viseur, puis galerie, déclencheur et lampe.
 
 ```javascript
-179  const COIN = { borderColor: '#FFFFFF' };
-180  const styles = StyleSheet.create({
-181    plein: { flex: 1, backgroundColor: '#000000' },
-182    souple: { flex: 1 },
-183    interface: { flex: 1, paddingHorizontal: espace.l, gap: espace.m },
-184    consigne: {
-185      alignSelf: 'center', paddingHorizontal: espace.m, paddingVertical: 9, borderRadius: rayon.rond,
-186      backgroundColor: 'rgba(7,7,15,0.62)', borderWidth: 1, borderColor: couleurs.bordure,
-187    },
-188    consigneTexte: { textAlign: 'center', color: couleurs.texte },
-189    zoneViseur: { flex: 1, justifyContent: 'center' },
-190    viseur: { width: '86%', maxWidth: 340, aspectRatio: 1, alignSelf: 'center', margin: 'auto' },
-191    coin: { position: 'absolute', width: 42, height: 42, ...COIN },
-192    hautDebut: { top: 0, start: 0, borderTopWidth: 3, borderStartWidth: 3, borderTopStartRadius: 20 },
-193    hautFin: { top: 0, end: 0, borderTopWidth: 3, borderEndWidth: 3, borderTopEndRadius: 20 },
-194    basDebut: { bottom: 0, start: 0, borderBottomWidth: 3, borderStartWidth: 3, borderBottomStartRadius: 20 },
-195    basFin: { bottom: 0, end: 0, borderBottomWidth: 3, borderEndWidth: 3, borderBottomEndRadius: 20 },
-196    balayage: { position: 'absolute', start: 6, end: 6, top: 0, height: 90 },
-197    trait: { height: 2, borderRadius: 1, backgroundColor: couleurs.cyan, boxShadow: `0 0 18px 2px ${couleurs.cyan}` },
-198    commandes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: espace.m },
-199    cote: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(7,7,15,0.6)' },
-200    declencheur: {
-201      width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: '#FFFFFF', padding: 5,
-202      boxShadow: `0 0 36px ${voile(couleurs.violet, 0.75)}`,
-203    },
-204    pastilleBlanche: { flex: 1, borderRadius: 40, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-205    apercu: {
-206      width: '100%', aspectRatio: 1, borderRadius: rayon.l, overflow: 'hidden', borderWidth: 1,
-207      borderColor: couleurs.bordure, backgroundColor: couleurs.verre,
-208    },
-209    permission: { alignItems: 'center', gap: espace.m, padding: espace.l },
-210    permissionIcone: {
-211      width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center',
-212      backgroundColor: voile(couleurs.violet, 0.16),
-213    },
-214    centre: { textAlign: 'center' },
-215  });
+188  const COIN = { borderColor: '#FFFFFF' };
+189  const styles = StyleSheet.create({
+190    plein: { flex: 1, backgroundColor: '#000000' },
+191    souple: { flex: 1 },
+192    interface: { flex: 1, paddingHorizontal: espace.l, gap: espace.m },
+193    consigne: {
+194      alignSelf: 'center', paddingHorizontal: espace.m, paddingVertical: 9, borderRadius: rayon.rond,
+195      backgroundColor: 'rgba(7,7,15,0.62)', borderWidth: 1, borderColor: couleurs.bordure,
+196    },
+197    consigneTexte: { textAlign: 'center', color: couleurs.texte },
+198    zoneViseur: { flex: 1, justifyContent: 'center' },
+199    viseur: { width: '86%', maxWidth: 340, aspectRatio: 1, alignSelf: 'center', margin: 'auto' },
+200    coin: { position: 'absolute', width: 42, height: 42, ...COIN },
+201    hautDebut: { top: 0, start: 0, borderTopWidth: 3, borderStartWidth: 3, borderTopStartRadius: 20 },
+202    hautFin: { top: 0, end: 0, borderTopWidth: 3, borderEndWidth: 3, borderTopEndRadius: 20 },
+203    basDebut: { bottom: 0, start: 0, borderBottomWidth: 3, borderStartWidth: 3, borderBottomStartRadius: 20 },
+204    basFin: { bottom: 0, end: 0, borderBottomWidth: 3, borderEndWidth: 3, borderBottomEndRadius: 20 },
+205    balayage: { position: 'absolute', start: 6, end: 6, top: 0, height: 90 },
+206    trait: { height: 2, borderRadius: 1, backgroundColor: couleurs.cyan, boxShadow: `0 0 18px 2px ${couleurs.cyan}` },
+207    commandes: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: espace.m },
+208    cote: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(7,7,15,0.6)' },
+209    declencheur: {
+210      width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: '#FFFFFF', padding: 5,
+211      boxShadow: `0 0 36px ${voile(couleurs.violet, 0.75)}`,
+212    },
+213    pastilleBlanche: { flex: 1, borderRadius: 40, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+214    apercu: {
+215      width: '100%', aspectRatio: 1, borderRadius: rayon.l, overflow: 'hidden', borderWidth: 1,
+216      borderColor: couleurs.bordure, backgroundColor: couleurs.verre,
+217    },
+218    permission: { alignItems: 'center', gap: espace.m, padding: espace.l },
+219    permissionIcone: {
+220      width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center',
+221      backgroundColor: voile(couleurs.violet, 0.16),
+222    },
+223    centre: { textAlign: 'center' },
+224  });
 ```
 
 Styles.

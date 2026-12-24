@@ -171,7 +171,7 @@ services:
     <<: *api
     profiles: [simple]
     environment: { <<: [*env-app, *simple] }
-    ports: ["8000:8000"]
+    ports: ["${PORT_API:-8000}:8000"]
     depends_on: { init: { condition: service_completed_successfully } }
 
   worker:
@@ -279,7 +279,7 @@ services:
     <<: *api
     profiles: [replication]
     environment: { <<: [*env-app, *replique] }
-    ports: ["8000:8000"]
+    ports: ["${PORT_API:-8000}:8000"]
     depends_on: { init-rs: { condition: service_completed_successfully } }
 
   worker-rs:

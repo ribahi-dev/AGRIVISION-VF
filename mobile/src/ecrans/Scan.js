@@ -3,7 +3,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Animated, {
   Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
@@ -88,6 +88,13 @@ export default function Scan({ navigation }) {
     if (!choix.canceled) setPhoto(choix.assets[0]);
   }
 
+  /** Dans un navigateur : ouvre l'appareil photo du téléphone, sans permission à demander. */
+  async function ouvrirAppareil() {
+    setErreur(null);
+    const choix = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], cameraType: 'back' });
+    if (!choix.canceled) setPhoto(choix.assets[0]);
+  }
+
   async function analyser() {
     setEtat('analyse');
     setErreur(null);
@@ -129,8 +136,9 @@ export default function Scan({ navigation }) {
       </Ecran>
     );
   }
-  if (!permission) return <Attente />;
-  if (!permission.granted) {
+  const web = Platform.OS === 'web';
+  if (!web && !permission) return <Attente />;
+  if (web || !permission.granted) {
     return (
       <Ecran onglet>
         <Texte type="titre">{t('scan')}</Texte>
@@ -139,13 +147,14 @@ export default function Scan({ navigation }) {
             <View style={styles.permissionIcone}>
               <Ionicons name="camera" size={34} color={couleurs.violetClair} />
             </View>
-            <Texte style={styles.centre}>{t('cameraNecessaire')}</Texte>
+            <Texte style={styles.centre}>{t(web ? 'cadrer' : 'cameraNecessaire')}</Texte>
           </Verre>
         </Entree>
+        {web && <Bouton icone="camera" titre={t('prendrePhoto')} onPress={ouvrirAppareil} />}
         {/* Après deux refus, Android ne pose plus la question : il faut passer par les réglages. */}
-        {permission.canAskAgain
+        {!web && (permission.canAskAgain
           ? <Bouton icone="camera" titre={t('autoriserCamera')} onPress={demander} />
-          : <Bouton icone="settings" titre={t('ouvrirReglages')} onPress={Linking.openSettings} />}
+          : <Bouton icone="settings" titre={t('ouvrirReglages')} onPress={Linking.openSettings} />)}
         <Bouton variante="ligne" icone="images-outline" titre={t('galerie')} onPress={choisir} />
       </Ecran>
     );
