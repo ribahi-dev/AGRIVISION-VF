@@ -3,7 +3,12 @@ FROM node:22-slim AS construction
 WORKDIR /projet/mobile
 COPY mobile/package.json mobile/package-lock.json ./
 COPY mobile/modules modules
-RUN npm ci --no-audit --no-fund
+# Connexion instable : on recommence, et le cache garde ce qui est déjà téléchargé.
+RUN --mount=type=cache,target=/root/.npm \
+    for essai in 1 2 3 4 5; do \
+      npm ci --no-audit --no-fund --prefer-offline --maxsockets=5 && exit 0; \
+      echo "Téléchargement interrompu, reprise ($essai/5)"; sleep 5; \
+    done; exit 1
 COPY ml/modele/modele.json ../ml/modele/
 COPY mobile ./
 # L'API répond à la même adresse que la page : pas d'adresse IP à écrire.

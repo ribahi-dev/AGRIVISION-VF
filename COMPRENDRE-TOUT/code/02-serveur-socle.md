@@ -47,24 +47,29 @@ On part d'un petit Linux avec Python 3.13, et on travaille dans `/app`.
 Deux réglages Python : afficher les messages tout de suite, et ne pas créer de fichiers `.pyc`.
 
 ```text
-4  COPY requirements.txt .
-5  RUN pip install --no-cache-dir -r requirements.txt
-6  COPY . .
+ 4  COPY requirements.txt .
+ 5  # Connexion instable : on recommence, et le cache garde ce qui est déjà téléchargé.
+ 6  RUN --mount=type=cache,target=/root/.cache/pip \
+ 7      for essai in 1 2 3 4 5; do \
+ 8        pip install --retries 10 -r requirements.txt && exit 0; \
+ 9        echo "Téléchargement interrompu, reprise ($essai/5)"; sleep 5; \
+10      done; exit 1
+11  COPY . .
 ```
 
-On copie d'abord la liste des bibliothèques et on les installe, **puis** le code. Docker garde chaque étape en mémoire : si seul le code change, il ne réinstalle pas tout.
+On copie d'abord la liste des bibliothèques et on les installe, **puis** le code. Docker garde chaque étape en mémoire : si seul le code change, il ne réinstalle pas tout. Après une coupure d'Internet, l'installation reprend jusqu'à cinq fois, avec ce qui est déjà téléchargé.
 
 ```text
-7  # Le service ne tourne pas en root.
-8  RUN useradd --system --create-home agri && mkdir -p media && chown agri media
-9  USER agri
+12  # Le service ne tourne pas en root.
+13  RUN useradd --system --create-home agri && mkdir -p media && chown agri media
+14  USER agri
 ```
 
 Crée un utilisateur `agri` sans pouvoirs et l'utilise. Si un pirate entrait, il ne serait pas administrateur du conteneur.
 
 ```text
-10  EXPOSE 8000
-11  CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--timeout", "60"]
+15  EXPOSE 8000
+16  CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--timeout", "60"]
 ```
 
 Port utilisé, puis commande de démarrage. Gunicorn est le vrai serveur web : 2 processus de 4 fils chacun, donc 8 demandes à la fois. Une demande de plus de 60 secondes est coupée.
