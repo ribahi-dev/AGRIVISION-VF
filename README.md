@@ -32,6 +32,7 @@ Téléphone (React Native) ──HTTP──> API Django ──> PostgreSQL : com
 | `backend/` | API et worker (Django REST Framework) |
 | `infra/` | Docker Compose, comptes des bases, réplication, démonstrations |
 | `ml/` | Entraînement du modèle et export ONNX |
+| `photos-de-test/` | 54 photos pour essayer l'application, avec la réponse attendue |
 | `docs/` | Documentation |
 
 ## Essayer sans rien configurer (Windows)
