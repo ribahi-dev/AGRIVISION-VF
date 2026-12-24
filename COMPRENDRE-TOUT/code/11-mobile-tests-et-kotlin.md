@@ -1475,7 +1475,7 @@ Lit la fiche.
 51  - scrollUntilVisible: { element: "Signaler ce foyer" }
 52  - tapOn: "Signaler ce foyer"
 53  - extendedWaitUntil: { visible: "Position du foyer", timeout: 15000 }
-54  - tapOn: { point: "40%,45%" } # le GPS de l'émulateur ne répond pas : on touche la carte
+54  - repeat: { times: 4, while: { visible: "Indiquez la position du foyer." }, commands: [{ tapOn: { point: "40%,45%" } }, { waitForAnimationToEnd: { timeout: 3000 } }] } # pas de GPS : on touche la carte, à nouveau si elle chargeait encore
 55  - extendedWaitUntil: { notVisible: "Indiquez la position du foyer.", timeout: 10000 }
 56  - takeScreenshot: 08-signalement
 57  - scrollUntilVisible: { element: "Envoyer le signalement" }
@@ -1483,7 +1483,7 @@ Lit la fiche.
 59  - extendedWaitUntil: { visible: "Signalement envoyé.*", timeout: 20000 }
 ```
 
-Signale le foyer.
+Signale le foyer. La ligne 54 touche la carte jusqu'à quatre fois : tant qu'elle charge, un appui trop rapide est perdu.
 
 ```yaml
 60  - tapOn: "Carte"
@@ -1591,12 +1591,12 @@ Passe en arabe : l'application redémarre.
 2  ---
 3  - tapOn: "Choisir dans la galerie"
 4  - extendedWaitUntil: { visible: "Photo taken on.*", timeout: 30000 }
-5  - tapOn: { text: "Photo taken on.*", index: 0 }
+5  - repeat: { times: 4, while: { notVisible: "Analyser" }, commands: [{ tapOn: { text: "Photo taken on.*", index: 0, optional: true } }, { waitForAnimationToEnd: { timeout: 3000 } }] } # la galerie ignore un appui trop rapide
 6  - extendedWaitUntil: { visible: "Analyser", timeout: 20000 }
 7  - tapOn: "Analyser"
 ```
 
-Ouvre la galerie, prend la première photo et lance l'analyse.
+Ouvre la galerie, prend la première photo et lance l'analyse. La ligne 5 recommence l'appui tant que l'écran suivant n'est pas là, quatre fois au plus.
 
 <a id="f-mobile-src-tests-ecouter-test-js"></a>
 
