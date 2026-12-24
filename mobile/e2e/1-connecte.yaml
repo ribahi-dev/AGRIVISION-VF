@@ -51,7 +51,7 @@ appId: ma.agrivision.app
 - scrollUntilVisible: { element: "Signaler ce foyer" }
 - tapOn: "Signaler ce foyer"
 - extendedWaitUntil: { visible: "Position du foyer", timeout: 15000 }
-- tapOn: { point: "40%,45%" } # le GPS de l'émulateur ne répond pas : on touche la carte
+- repeat: { times: 4, while: { visible: "Indiquez la position du foyer." }, commands: [{ tapOn: { point: "40%,45%" } }, { waitForAnimationToEnd: { timeout: 3000 } }] } # pas de GPS : on touche la carte, à nouveau si elle chargeait encore
 - extendedWaitUntil: { notVisible: "Indiquez la position du foyer.", timeout: 10000 }
 - takeScreenshot: 08-signalement
 - scrollUntilVisible: { element: "Envoyer le signalement" }
